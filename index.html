@@ -114,9 +114,9 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
     <div class="subj" aria-hidden="true" style="margin-bottom:2px"><label>Môn</label><label>Giờ làm bài</label><span></span></div>
     <div id="subjects"></div>
     <button class="ghost" id="addSubj" type="button">+ Thêm môn</button>
+    <p class="hint" style="margin-top:14px">Trực đề lấy từ nhóm điều hành trong file (người được đánh X ở buổi này). Giáo viên khác không xếp trực đề.</p>
     <div class="grid3">
       <div><label for="rooms">Số phòng thi</label><input id="rooms" type="number" min="1" max="80" value="31" inputmode="numeric"></div>
-      <div><label for="extraTD">Số giáo viên trực đề thêm</label><input id="extraTD" type="number" min="0" max="10" value="0" inputmode="numeric"><p class="hint">Trực đề lấy từ nhóm điều hành (người có ĐH-GS trong file) được đánh X ở buổi này. Ô này chỉ dùng khi cần thêm người.</p></div>
       <div><label for="seats">Số chỗ ngồi mỗi phòng (sơ đồ)</label><input id="seats" type="number" min="4" max="48" value="24" inputmode="numeric"></div>
     </div>
     <details>
@@ -539,9 +539,8 @@ let data = null, ses = null, list = null, subjects = [], hshn = null;
 $('school').value = store.get('school', $('school').value);
 $('hall').value = store.get('hall', $('hall').value);
 $('rooms').value = store.get('rooms', 31);
-$('extraTD').value = store.get('extraTD0', 0);
 $('seats').value = store.get('seats', 24);
-['school', 'hall', 'rooms', 'extraTD', 'seats'].forEach(id => $(id).addEventListener('change', () => store.set(id === 'extraTD' ? 'extraTD0' : id, $(id).value)));
+['school', 'hall', 'rooms', 'seats'].forEach(id => $(id).addEventListener('change', () => store.set(id, $(id).value)));
 
 function step(n) {
   document.querySelectorAll('#steps span').forEach((s, i) => s.classList.toggle('on', i < n));
@@ -621,7 +620,7 @@ const nRooms = () => Math.max(1, +$('rooms').value || 1);
 function doAssign() {
   const subj = subjects.filter(s => s.name.trim());
   if (!subj.length) { $('subjects').querySelector('input').focus(); alertMsg('Thầy cô nhập ít nhất một môn thi.'); return; }
-  list = BB.autoAssign(ses, { subjects: subj, extraTrucDe: +$('extraTD').value || 0, rooms: nRooms(), hallways: hallways() });
+  list = BB.autoAssign(ses, { subjects: subj, extraTrucDe: 0, rooms: nRooms(), hallways: hallways() });
   renderTable(); renderOut(); step(5);
 }
 function alertMsg(m) { $('warn').textContent = m; }
@@ -692,7 +691,7 @@ $('zipBtn').addEventListener('click', async () => {
     await save(`Bien_ban_coi_KT_${c.buoi}_${c.dateShort.replace(/\//g, '-')}.zip`.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd'), await z.generateAsync({ type: 'blob' }));
   } finally { b.disabled = false; b.textContent = 'Tải tất cả các môn (.zip)'; }
 });
-['rooms', 'hall', 'extraTD'].forEach(id => $(id).addEventListener('change', () => { if (list) renderTable(); }));
+['rooms', 'hall'].forEach(id => $(id).addEventListener('change', () => { if (list) renderTable(); }));
 }
 </script>
 </body>
