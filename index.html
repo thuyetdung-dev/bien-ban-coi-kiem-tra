@@ -116,7 +116,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
     <button class="ghost" id="addSubj" type="button">+ Thêm môn</button>
     <div class="grid3">
       <div><label for="rooms">Số phòng thi</label><input id="rooms" type="number" min="1" max="80" value="31" inputmode="numeric"></div>
-      <div><label for="extraTD">Số giáo viên trực đề thêm</label><input id="extraTD" type="number" min="0" max="10" value="2" inputmode="numeric"><p class="hint">Ngoài người trực đề của từng môn</p></div>
+      <div><label for="extraTD">Số giáo viên trực đề thêm</label><input id="extraTD" type="number" min="0" max="10" value="0" inputmode="numeric"><p class="hint">Trực đề lấy từ nhóm điều hành (người có ĐH-GS trong file) được đánh X ở buổi này. Ô này chỉ dùng khi cần thêm người.</p></div>
       <div><label for="seats">Số chỗ ngồi mỗi phòng (sơ đồ)</label><input id="seats" type="number" min="4" max="48" value="24" inputmode="numeric"></div>
     </div>
     <details>
@@ -251,12 +251,14 @@ var BB = (function () {
       if (stt == null || isNaN(+stt)) { if (teachers.length) { /* ghi chú cuối bảng */ break; } continue; }
       const mark = {};
       for (const s of ses) { const v = norm(row[s.col]); if (v) mark[s.col] = v; }
-      teachers.push({ name: n, to: norm(row[subjCol]), mark });
+      teachers.push({ name: n, to: norm(row[subjCol]), mark, dhGroup: Object.values(mark).some(v => /đh|điều hành/i.test(v)) });
     }
+    { let lastDh = -1; teachers.forEach((t, i) => { if (t.dhGroup) lastDh = i; });
+      teachers.forEach((t, i) => { t.dhGroup = i <= lastDh; }); }
     if (!khoiRow) for (; r < rows.length; r++) { const row = rows[r] || []; if (row.some(v => /^K\s*\d{1,2}$/i.test(norm(v)))) { khoiRow = row; break; } }
     for (const s of ses) {
       const k = khoiRow ? norm(khoiRow[s.col]).match(/\d{1,2}/) : null; s.khoi = k ? k[0] : '';
-      s.list = teachers.filter(t => t.mark[s.col]).map(t => ({ name: t.name, to: t.to, v: t.mark[s.col] }));
+      s.list = teachers.filter(t => t.mark[s.col]).map(t => ({ name: t.name, to: t.to, v: t.mark[s.col], dhGroup: t.dhGroup }));
       s.dh = s.list.filter(t => /đh|điều hành/i.test(t.v)).map(t => t.name);
       s.id = s.col;
       s.label = `${s.thu || (s.date ? DAYS[s.date.getDay()] : '')}${s.date ? ' ' + fmtShort(s.date) : ''} – ${s.buoi}${s.khoi ? ' – Khối ' + s.khoi : ''}`;
@@ -264,7 +266,7 @@ var BB = (function () {
     // tiêu đề kỳ kiểm tra
     let ky = '';
     for (let i = 0; i < hr; i++) for (const v of rows[i] || []) { const m = norm(v).match(/kiểm tra\s+(.*?học kỳ\s+[IVX12]+).*?năm học\s*(\d{4})\s*[-–]\s*(\d{4})/i); if (m && !ky) ky = cap(m[1]) + ' – Năm học ' + m[2] + ' – ' + m[3]; }
-    return { teachers, sessions: ses.filter(s => s.list.length), ky: ky || 'Cuối học kỳ I – Năm học 2026 – 2027' };
+    return { group: teachers.filter(t => t.dhGroup).map(t => t.name), teachers, sessions: ses.filter(s => s.list.length), ky: ky || 'Cuối học kỳ I – Năm học 2026 – 2027' };
   }
   const cap = s => { s = low(s); return s.charAt(0).toUpperCase() + s.slice(1).replace(/học kỳ (i+|v|\d)/i, (a, b) => 'học kỳ ' + b.toUpperCase()); };
   const fmtShort = d => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
@@ -316,13 +318,14 @@ var BB = (function () {
     const list = session.list.map((t, i) => ({ ...t, idx: i, task: '' }));
     list.filter(t => /đh|điều hành/i.test(t.v)).forEach(t => t.task = 'ĐH-GS');
     let free = list.filter(t => !t.task);
-    // trực đề theo môn
-    for (const s of subjects) {
-      const k = subjKey(s.name);
-      const t = free.find(x => subjKey(x.to) === k);
-      const name = 'Trực đề ' + k;
-      if (t) { t.task = name; free = free.filter(x => x !== t); }
-    }
+    // trực đề: người thuộc nhóm điều hành (có ĐH-GS ở buổi khác) được đánh X ở buổi này
+    const used = new Set();
+    free.filter(x => x.dhGroup).forEach(x => {
+      const k = subjKey(x.to);
+      const m = subjects.find(s => subjKey(s.name) === k && !used.has(k));
+      if (m) { used.add(k); x.task = 'Trực đề ' + k; } else x.task = 'Trực đề';
+    });
+    free = free.filter(x => !x.task);
     for (let i = 0; i < (opt.extraTrucDe || 0); i++) {
       const t = free.find(x => !SUPPORT.test(x.to)) || free[0]; if (!t) break;
       t.task = 'Trực đề'; free = free.filter(x => x !== t);
@@ -536,9 +539,9 @@ let data = null, ses = null, list = null, subjects = [], hshn = null;
 $('school').value = store.get('school', $('school').value);
 $('hall').value = store.get('hall', $('hall').value);
 $('rooms').value = store.get('rooms', 31);
-$('extraTD').value = store.get('extraTD', 2);
+$('extraTD').value = store.get('extraTD0', 0);
 $('seats').value = store.get('seats', 24);
-['school', 'hall', 'rooms', 'extraTD', 'seats'].forEach(id => $(id).addEventListener('change', () => store.set(id, $(id).value)));
+['school', 'hall', 'rooms', 'extraTD', 'seats'].forEach(id => $(id).addEventListener('change', () => store.set(id === 'extraTD' ? 'extraTD0' : id, $(id).value)));
 
 function step(n) {
   document.querySelectorAll('#steps span').forEach((s, i) => s.classList.toggle('on', i < n));
@@ -557,7 +560,7 @@ async function load(f) {
   if (typeof XLSX === 'undefined' || typeof BB === 'undefined') { msg.textContent = 'Thư viện đọc Excel chưa tải xong, thầy cô đợi vài giây rồi chọn lại file.'; return; }
   try {
     data = BB.parse(new Uint8Array(await f.arrayBuffer()));
-    msg.innerHTML = `<span class="ok">Đã đọc ${data.teachers.length} giáo viên, ${data.sessions.length} buổi kiểm tra.</span> ${esc(f.name)}`;
+    msg.innerHTML = `<span class="ok">Đã đọc ${data.teachers.length} giáo viên, ${data.sessions.length} buổi kiểm tra.</span> ${esc(f.name)}<br>Nhóm điều hành – trực đề (${data.group.length} người, ô X là trực đề): ${data.group.map(esc).join(', ')}`;
     $('ky').value = data.ky;
     const dhs = [...new Set(data.sessions.flatMap(s => s.dh))].sort((a, b) => a.split(' ').pop().localeCompare(b.split(' ').pop(), 'vi'));
     $('dhSel').innerHTML = '<option value="">— Chọn tên —</option>' + dhs.map(n => `<option>${esc(n)}</option>`).join('');
