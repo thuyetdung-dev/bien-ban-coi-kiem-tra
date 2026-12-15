@@ -467,6 +467,7 @@
   function renderTable() {
     const opts = taskOptions();
     const rows = BB.ordered(state.list);
+    const dupe = dupeKeys();
     const count = {};
     state.list.forEach(t => (count[t.task] = (count[t.task] || 0) + 1));
     let lastG = -1,
@@ -480,13 +481,15 @@
       const o = opts.includes(t.task) ? opts : [t.task, ...opts];
       const bad = !t.task || (/^P\.\d+$/.test(t.task) && count[t.task] > 1) || (/^P\.(\d+)$/.test(t.task) && +t.task.slice(2) > nRooms());
       const th = state.thay[t.name];
-      const cls = [bad && 'bad', th && 'sub'].filter(Boolean).join(' ');
+      const twice = dupe.has(keyOf(th ? th.name : t.name));
+      const cls = [(bad || twice) && 'bad', th && 'sub'].filter(Boolean).join(' ');
       html += `<tr${cls ? ` class="${cls}"` : ''}><td>${i + 1}</td><td class="n">${th ? `<s>${esc(t.name)}</s> <span class="sub-tag">Gác thay: ${esc(th.name)}</span>` : esc(t.name)}</td>${toCell(t, th)}<td class="v" data-l="Trong file">${esc(t.v)}</td>
         <td class="task"><select data-idx="${t.idx}" aria-label="Nhiệm vụ của ${esc(t.name)}">${o.map(x => `<option${x === t.task ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></td>
-        <td class="thay" data-l="Người gác thay"><input list="gvList" data-thay="${esc(t.name)}" value="${th ? esc(th.name) : ''}" placeholder="Không có" autocomplete="off" aria-label="Người gác thay cho ${esc(t.name)}"></td></tr>`;
+        <td class="thay" data-l="Người gác thay"><input list="thayList" data-thay="${esc(t.name)}" value="${th ? esc(th.name) : ''}" placeholder="Không có" autocomplete="off" aria-label="Người gác thay cho ${esc(t.name)}"></td></tr>`;
     });
     $('pcTable').tBodies[0].innerHTML = html;
     fillTeacherList();
+    fillThayList();
     renderStats();
     renderHv();
   }
@@ -571,10 +574,14 @@
     });
     // một người không thể làm hai nhiệm vụ trong cùng buổi (ví dụ gác thay trong khi đã có phân công)
     const seen = {};
-    listForWord().forEach(t => (seen[t.name.toLowerCase()] = [...(seen[t.name.toLowerCase()] || []), t]));
+    listForWord().forEach(t => (seen[keyOf(t.name)] = [...(seen[keyOf(t.name)] || []), t]));
     Object.values(seen)
       .filter(a => a.length > 1)
-      .forEach(a => w.push(`${a[0].name} đang có ${a.length} nhiệm vụ trong buổi này (${a.map(t => t.task || 'chưa có').join(', ')}). Thầy cô chọn người gác thay khác.`));
+      .forEach(a =>
+        w.push(
+          `${a[0].name} đang gác ${a.length} chỗ cùng lúc: ${a.map(t => (t.task || 'chưa có nhiệm vụ') + (t.orig ? ` (gác thay cho ${t.orig})` : '')).join(', ')}. Một người chỉ gác một chỗ trong buổi; ${a.some(t => t.orig) ? 'thầy cô chọn người gác thay khác' : 'tên này có hai dòng trong file phân công, thầy cô sửa lại file hoặc nhập người gác thay ở một trong hai dòng'}.`
+        )
+      );
     $('warn').innerHTML = w.length
       ? alertHtml('warn', 'Phân công còn chỗ cần sửa', `<ul>${w.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>Sửa ở cột Nhiệm vụ, hoặc bấm "Phân lại từ đầu".</p>`)
       : alertHtml('ok', `Đủ ${rooms} phòng, mỗi phòng một giáo viên.`, `<p>${list.length} giáo viên đều đã có nhiệm vụ.</p>`);
@@ -593,6 +600,38 @@
     $('toList').innerHTML = tos.map(x => `<option value="${esc(x)}"></option>`).join('');
   }
   const keyOf = x => BB.norm(String(x).normalize('NFC')).toLowerCase();
+  // Tên (đã chuẩn hóa) của người gác cùng lúc hai chỗ trong buổi, sau khi tính người gác thay
+  function dupeKeys() {
+    const n = {};
+    listForWord().forEach(t => (n[keyOf(t.name)] = (n[keyOf(t.name)] || 0) + 1));
+    return new Set(Object.keys(n).filter(k => n[k] > 1));
+  }
+  // Người này đang bận gì trong buổi (trừ dòng của chính người được gác thay `orig`)? Không bận thì trả về ''.
+  function busyAs(name, orig) {
+    const k = keyOf(name);
+    const own = state.list.find(t => keyOf(t.name) === k);
+    if (own) {
+      if (state.thay[own.name]) return `có tên trong buổi này (${own.task || 'chưa có nhiệm vụ'}) và đang nhờ ${state.thay[own.name].name} gác thay`;
+      return `đang có nhiệm vụ ${own.task || 'trong buổi này'}`;
+    }
+    const other = Object.keys(state.thay).find(o => o !== orig && keyOf(state.thay[o].name) === k);
+    if (other) {
+      const t = state.list.find(x => x.name === other);
+      return `đang gác thay cho ${other}${t && t.task ? ` (${t.task})` : ''}`;
+    }
+    return '';
+  }
+  // Gợi ý ở cột Người gác thay: chỉ người trong file chưa có nhiệm vụ và chưa gác thay ai trong buổi này
+  function fillThayList() {
+    if (!state.data || !state.list) return;
+    const busy = new Set([...state.list.map(t => keyOf(t.name)), ...Object.values(state.thay).map(x => keyOf(x.name))]);
+    const free = state.data.teachers.filter(t => !busy.has(keyOf(t.name)));
+    const seen = new Set();
+    $('thayList').innerHTML = free
+      .filter(t => !seen.has(keyOf(t.name)) && seen.add(keyOf(t.name)))
+      .map(t => `<option value="${esc(t.name)}">${esc(t.to ? t.to + ', chưa có nhiệm vụ' : 'chưa có nhiệm vụ')}</option>`)
+      .join('');
+  }
   // Ô Tổ: có người gác thay thì ghi môn của người gác thay.
   // Người gác thay có trong file: lấy môn trong file. Không có trong file: thầy cô gõ hoặc chọn môn.
   function toCell(t, th) {
@@ -608,6 +647,18 @@
       if (state.thay[orig]) toast(`Đã bỏ người gác thay cho ${orig}.`);
       delete state.thay[orig];
     } else {
+      // Một người chỉ gác một chỗ: không nhận người đã có nhiệm vụ hoặc đang gác thay người khác
+      const why = busyAs(name, orig);
+      if (why) {
+        const shown = (state.data.teachers.find(t => keyOf(t.name) === keyOf(name)) || Object.values(state.thay).find(x => keyOf(x.name) === keyOf(name)) || { name }).name;
+        toast(`${shown} ${why}, nên không gác thay cho ${orig} được. Thầy cô chọn người chưa có nhiệm vụ trong buổi.`, 'err');
+        const inp = $('pcTable').querySelector(`input[data-thay="${CSS.escape(orig)}"]`);
+        if (inp) {
+          inp.value = prev ? prev.name : '';
+          inp.focus();
+        }
+        return;
+      }
       const inFile = state.data.teachers.find(t => keyOf(t.name) === keyOf(name));
       state.thay[orig] = inFile ? { name: inFile.name, to: inFile.to, inFile: true } : { name, to: '', inFile: false };
       const th = state.thay[orig];
