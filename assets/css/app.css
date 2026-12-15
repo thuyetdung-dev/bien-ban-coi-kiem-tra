@@ -267,6 +267,8 @@ table.pc tr.bad td { background: var(--danger-soft); }
 table.pc td.n s { color: var(--muted); font-weight: 400; }
 .sub-tag { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 999px; background: var(--primary-soft, #e6ecf5); color: var(--primary); font-size: 13px; font-weight: 600; white-space: nowrap; }
 table.pc td.thay input { min-height: 40px; padding: 6px 10px; width: 100%; min-width: 170px; }
+table.pc td.to-sub { color: var(--primary); font-weight: 700; }
+table.pc td.to-sub .to-in { min-height: 36px; padding: 4px 8px; width: 100%; min-width: 90px; font-weight: 400; }
 
 /* ---------- Bước 5: xuất ---------- */
 .outs { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin-bottom: 16px; }
