@@ -206,6 +206,8 @@ input[aria-invalid='true'] { border-color: var(--danger); }
 .filebox-main svg { width: 30px; height: 30px; color: var(--ok); }
 .filebox b { display: block; word-break: break-all; }
 .filebox span { color: var(--ink-2); font-size: 14px; }
+.filebox-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+#hsBox { margin-top: 12px; }
 .group-box { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 4px 14px; }
 .group-box summary { cursor: pointer; font-weight: 600; padding: 11px 0; font-size: 15px; }
 .group-box p { margin: 0 0 10px; font-size: 14px; }
