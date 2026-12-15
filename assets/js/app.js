@@ -345,6 +345,7 @@
     saveSubjects();
     if (t.value.trim()) $('s3Err').hidden = true;
     if (state.list) renderOut();
+    else renderSisoVang();
   });
   $('subjects').addEventListener('click', e => {
     const b = e.target.closest('[data-del]');
@@ -353,6 +354,7 @@
     renderSubjects();
     saveSubjects();
     if (state.list) renderOut();
+    else renderSisoVang();
   });
   $('addSubj').addEventListener('click', () => {
     state.subjects.push({ name: '', time: '' });
@@ -748,17 +750,18 @@
     for (let i = 1; i <= n; i++) if (!m[i]) miss.push(i);
     el.textContent = `Đã nhập ${filled}/${n} phòng, tổng ${total} học sinh.` + (miss.length ? ` Phòng chưa nhập (sẽ để trống): ${ranges(miss)}.` : '');
     if (miss.length) el.classList.add('warn');
-    document.querySelectorAll('#sisoGrid input').forEach(inp => inp.classList.toggle('empty', !m[+inp.dataset.siso]));
+    document.querySelectorAll('#sisoGrid input[data-siso]').forEach(inp => inp.classList.toggle('empty', !m[+inp.dataset.siso]));
   }
   function renderSiSo() {
     const n = nRooms();
     let h = '';
     for (let i = 1; i <= n; i++) {
       const v = state.siso && state.siso[i] != null ? String(state.siso[i]) : '';
-      h += `<label class="siso-cell"><span>P.${i}</span><input data-siso="${i}" value="${esc(v)}" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Sĩ số phòng ${i}"></label>`;
+      h += `<div class="siso-cell"><span>P.${i}</span><input data-siso="${i}" value="${esc(v)}" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Sĩ số phòng ${i}"><input data-vroom="${i}" class="siso-vang" autocomplete="off" placeholder="SBD vắng" aria-label="Số báo danh học sinh vắng phòng ${i}"><small class="siso-cm" data-cm="${i}"></small></div>`;
     }
     $('sisoGrid').innerHTML = h;
     sisoCheck();
+    renderSisoVang();
   }
   function fillSiSo(map) {
     state.siso = {};
@@ -766,6 +769,74 @@
     saveSiSo();
     renderSiSo();
   }
+  /* Dòng "SBD vắng" dưới mỗi ô sĩ số: cùng dữ liệu với mục "Học sinh vắng thi" ở bước 5 */
+  function sisoVangMon() {
+    const subj = namedSubjects().map(s => s.name.trim());
+    if (!subj.length) return '';
+    if (!subj.includes(state.sisoVangMon)) state.sisoVangMon = subj[0];
+    return state.sisoVangMon;
+  }
+  function renderSisoVang() {
+    const subj = namedSubjects().map(s => s.name.trim());
+    const mon = sisoVangMon();
+    const sel = $('sisoVangMon');
+    sel.innerHTML = subj.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+    if (mon) sel.value = mon;
+    $('sisoVangPick').hidden = subj.length < 2;
+    $('sisoVangNote').textContent = !mon
+      ? 'Ô "SBD vắng" dưới mỗi phòng dùng được khi đã có tên môn thi.'
+      : subj.length < 2
+        ? `Ô "SBD vắng" dưới mỗi phòng là số báo danh học sinh vắng môn ${mon.toUpperCase()}.`
+        : 'Ô "SBD vắng" dưới mỗi phòng là của môn đang chọn. Đổi môn để điền cho môn khác.';
+    const v = (mon && state.vang && state.vang[BB.subjKey(mon)]) || {};
+    const m = siSo();
+    document.querySelectorAll('#sisoGrid input[data-vroom]').forEach(inp => {
+      const p = +inp.dataset.vroom;
+      const list = v[p] || [];
+      if (document.activeElement !== inp) inp.value = list.join(', ');
+      inp.title = list.length ? `Vắng ${list.length}: ${list.join(', ')}` : '';
+      inp.disabled = !mon;
+      inp.classList.toggle('has', list.length > 0);
+      const cm = $('sisoGrid').querySelector(`[data-cm="${p}"]`);
+      cm.textContent = list.length ? (m[p] ? `Có mặt ${Math.max(0, +m[p] - list.length)}` : `Vắng ${list.length}`) : '';
+    });
+  }
+  function saveSisoVang(inp) {
+    const mon = sisoVangMon();
+    if (!mon) return;
+    const p = +inp.dataset.vroom;
+    const k = BB.subjKey(mon);
+    const v = (state.vang[k] = state.vang[k] || {});
+    const want = inp.value.normalize('NFC').split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+    const keep = [], dup = [];
+    for (const sbd of want) {
+      const up = sbd.toUpperCase();
+      if (keep.some(x => x.toUpperCase() === up)) continue;
+      const where = Object.keys(v).find(q => +q !== p && v[q].some(x => x.toUpperCase() === up));
+      if (where) dup.push(`${sbd} (đã có ở P.${where})`);
+      else keep.push(sbd);
+    }
+    const before = (v[p] || []).join(',');
+    v[p] = keep;
+    saveVang();
+    inp.value = keep.join(', ');
+    if (dup.length) toast(`Không thêm số báo danh trùng: ${dup.join(', ')}.`, 'warn');
+    else if (before !== keep.join(',')) toast(keep.length ? `Đã lưu ${keep.length} học sinh vắng ở P.${p} môn ${mon}.` : `Đã xóa học sinh vắng ở P.${p} môn ${mon}.`);
+    if (state.list) renderOut();
+    else renderSisoVang();
+  }
+  $('sisoVangMon').addEventListener('change', e => {
+    state.sisoVangMon = e.target.value;
+    renderSisoVang();
+  });
+  $('sisoGrid').addEventListener('change', e => {
+    const inp = e.target.closest('input[data-vroom]');
+    if (inp) saveSisoVang(inp);
+  });
+  $('sisoGrid').addEventListener('focusout', e => {
+    if (e.target.closest('input[data-vroom]')) setTimeout(renderSisoVang, 0);
+  });
+
   $('sisoGrid').addEventListener('input', e => {
     const inp = e.target.closest('input[data-siso]');
     if (!inp) return;
@@ -775,12 +846,16 @@
     else delete state.siso[+inp.dataset.siso];
     saveSiSo();
     sisoCheck();
+    renderSisoVang();
   });
   $('sisoGrid').addEventListener('keydown', e => {
-    const inp = e.target.closest('input[data-siso]');
+    const inp = e.target.closest('input[data-siso], input[data-vroom]');
     if (!inp || e.key !== 'Enter') return;
     e.preventDefault();
-    const next = $('sisoGrid').querySelector(`input[data-siso="${+inp.dataset.siso + 1}"]`);
+    const next = inp.dataset.vroom
+      ? $('sisoGrid').querySelector(`input[data-vroom="${+inp.dataset.vroom + 1}"]`)
+      : $('sisoGrid').querySelector(`input[data-siso="${+inp.dataset.siso + 1}"]`);
+    if (inp.dataset.vroom && !next) inp.blur();
     if (next) {
       next.focus();
       next.select();
@@ -916,6 +991,7 @@
     if (state.ses) store.set(vangKeyOf(state.ses), state.vang);
   }
   function renderVang() {
+    renderSisoVang();
     const subj = namedSubjects();
     $('vangBox').hidden = !subj.length;
     if (!subj.length) return;

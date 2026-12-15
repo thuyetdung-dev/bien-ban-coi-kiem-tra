@@ -259,11 +259,21 @@ input[aria-invalid='true'] { border-color: var(--danger); }
 .siso-all { display: inline-flex; align-items: center; gap: 6px; }
 .field .siso-all label { display: inline; margin: 0; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
 .siso-all input { width: 64px; min-height: 40px; text-align: center; padding: 0 6px; }
-.siso-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin-top: 4px; }
+.siso-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; margin-top: 4px; }
 .field .siso-grid .siso-cell { display: grid; gap: 3px; margin: 0; }
 .siso-cell span { font-size: 13px; font-weight: 700; color: var(--ink-2); text-align: center; }
 .siso-cell input { min-height: 42px; text-align: center; font-size: 16px; font-weight: 600; padding: 0 4px; width: 100%; }
 .siso-cell input.empty { background: var(--surface-2); border-style: dashed; }
+.field .siso-grid .siso-cell input.siso-vang { min-height: 32px; font-size: 13px; font-weight: 500; padding: 0 4px; text-overflow: ellipsis; }
+.siso-cell input.siso-vang.has { border-color: var(--warn, #b45309); color: var(--warn, #b45309); font-weight: 700; }
+.siso-cell input.siso-vang:disabled { opacity: .5; }
+.siso-cm { font-size: 12px; text-align: center; color: var(--ok); min-height: 15px; line-height: 15px; font-weight: 600; }
+.siso-vang-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 4px 0 8px; }
+.siso-vang-pick { display: inline-flex; align-items: center; gap: 8px; }
+.field .siso-vang-pick label { display: inline; margin: 0; font-weight: 600; white-space: nowrap; }
+.siso-vang-pick select { width: auto; min-height: 40px; }
+.siso-vang-bar .help { margin: 0; }
+@media (max-width: 640px) { .field .siso-grid .siso-cell input.siso-vang { font-size: 12px; padding: 0 2px; } }
 @media (max-width: 640px) { .siso-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .siso-all { width: 100%; } .siso-all .btn { flex: 1; } }
 .siso-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
 .field .siso-tools label.btn, .siso-tools .btn { display: inline-flex; align-items: center; gap: 6px; }
