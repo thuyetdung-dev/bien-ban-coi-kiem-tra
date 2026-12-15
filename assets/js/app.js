@@ -56,6 +56,8 @@
     ses: null, // buổi đang chọn
     thay: {}, // người gác thay trong buổi: { tên người được phân công: { name, to } }
     list: null, // danh sách phân công của buổi
+    commonOverrides: {}, // sửa nhiệm vụ môn chung ở buổi thi theo ca
+    caPlan: {}, // kết quả bốc thăm theo ca và phòng
     subjects: [], // [{ name, time }]
     hshn: null, // danh sách học sinh hòa nhập
     pins: {}, // người thầy cô tự chọn: { tên: 'HL' | 'VP' }
@@ -394,10 +396,19 @@
     $('dlMsg').replaceChildren();
     document.querySelectorAll('#sesList .ses').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.id === id)));
     const saved = store.get(subjKeyOf(state.ses), null);
-    state.subjects = Array.isArray(saved) && saved.length ? saved : state.subjects.length ? state.subjects.map(s => ({ ...s })) : [{ name: '', time: '' }, { name: '', time: '' }];
+    const official = officialFor(state.ses);
+    const previous = state.subjects.filter(s => !s.ca);
+    state.subjects = Array.isArray(saved) && saved.length ? saved
+      : official ? copySchedule(official)
+      : previous.length ? previous.map(({ name, time }) => ({ name, time })) : [{ name: '', time: '' }, { name: '', time: '' }];
+    state.caPlan = store.get(caKeyOf(state.ses), {}) || {};
+    state.sisoVangMon = '';
+    $('assignBtn').textContent = 'Phân công tự động';
     renderSubjects();
+    renderOfficialSchedule();
     state.list = null;
-    state.thay = {};
+    state.thay = official ? store.get('thay_' + sessionKey(state.ses), {}) || {} : {};
+    state.commonOverrides = official ? store.get('nhiemVu_' + sessionKey(state.ses), {}) || {} : {};
     state.tk = store.get(tkKeyOf(state.ses), '') || '';
     // Thư ký hội đồng thi: buổi chưa nhập thì lấy tên nhập gần nhất (thường cả kỳ là một người)
     const hdSaved = store.get(hdKeyOf(state.ses), null);
@@ -425,9 +436,10 @@
     $('subjects').innerHTML = state.subjects
       .map(
         (s, i) => `<div class="subj">
+      ${s.ca ? `<span class="ca-label">${esc(s.label)} · Bốc thăm phòng gác</span>` : ''}
       <input aria-label="Môn thi ${i + 1}" data-i="${i}" data-k="name" value="${esc(s.name)}" placeholder="Ví dụ: Toán" autocomplete="off">
       <input aria-label="Giờ làm bài môn ${i + 1}" data-i="${i}" data-k="time" value="${esc(s.time)}" placeholder="Ví dụ: 7 giờ 30 – 9 giờ 00" autocomplete="off">
-      <button type="button" class="btn btn-ghost del" data-del="${i}" aria-label="Xóa môn ${i + 1}" title="Xóa môn này"${one ? ' disabled' : ''}>
+      <button type="button" class="btn btn-ghost del" data-del="${i}" aria-label="Xóa môn ${i + 1}" title="Xóa môn này"${one || s.ca ? ' disabled' : ''}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`,
       )
       .join('');
@@ -441,8 +453,10 @@
     state.subjects[+t.dataset.i][t.dataset.k] = t.value;
     saveSubjects();
     if (t.value.trim()) $('s3Err').hidden = true;
-    if (state.list) renderOut();
-    else renderSisoVang();
+    if (state.list) {
+      renderOut();
+      if (state.subjects[+t.dataset.i].ca) renderCaPanel();
+    } else renderSisoVang();
   });
   $('subjects').addEventListener('click', e => {
     const b = e.target.closest('[data-del]');
@@ -473,7 +487,7 @@
     const keys = new Set();
     let message = subjects.length ? '' : 'Nhập ít nhất một môn thi.';
     for (const subject of subjects) {
-      const key = BB.subjKey(subject.name).toLocaleLowerCase('vi');
+      const key = BB.subjectId(subject).toLocaleLowerCase('vi');
       if (keys.has(key)) {
         message = `Môn “${subject.name.trim()}” đã có trong buổi thi. Mỗi môn chỉ nhập một lần để lưu đúng danh sách vắng và xuất đúng tệp Word.`;
         break;
@@ -486,14 +500,26 @@
     return !message;
   }
 
+  function checkCaNames() {
+    if (!caSubjects().some(s => !s.name.trim() || !s.time.trim())) return true;
+    const box = $('s3Err');
+    box.hidden = false;
+    box.innerHTML = `${ICON_WARN}<b>Điền tên nhóm môn và giờ làm bài cho từng ca.</b>`;
+    return false;
+  }
+
   function doAssign(quiet) {
     const subj = namedSubjects();
-    if (!checkSubjects(subj)) {
+    if (!checkSubjects(subj) || !checkCaNames()) {
       goToStep(3);
       $('subjects').querySelector('input').focus({ preventScroll: true });
       return false;
     }
-    state.list = BB.autoAssign(state.ses, { subjects: subj, extraTrucDe: 0, rooms: nRooms(), hallways: hallways(), pins: state.pins });
+    state.list = BB.autoAssign(state.ses, { subjects: subj.flatMap(s => s.ca ? s.name.split('/').map(name => ({ name })) : [s]), extraTrucDe: 0, rooms: nRooms(), hallways: hallways(), pins: state.pins });
+    for (const teacher of state.list) {
+      const saved = state.commonOverrides[keyOf(teacher.name)];
+      if (typeof saved === 'string') teacher.task = saved;
+    }
     renderTable();
     renderOut();
     if (quiet !== true) {
@@ -503,6 +529,214 @@
     return true;
   }
   $('assignBtn').addEventListener('click', () => doAssign());
+
+  /* ---------- Kết quả bốc thăm các ca thi khối 12 ---------- */
+  const officialSchedule = {
+    '21/12/2026': [
+      { name: 'Ngữ văn', time: '07:30 – 09:00', present: '07:00', issue: '07:25' },
+      { ca: '1', label: 'Ca 1', name: 'Vật lý / Địa lí / GDKT&PL', time: '09:20 – 10:05', present: '09:10', issue: '09:15' },
+      { ca: '2', label: 'Ca 2', name: 'Lịch sử / Tin học / Sinh học / Công nghệ', time: '10:25 – 11:10', present: '10:15', issue: '10:20' },
+    ],
+    '22/12/2026': [
+      { name: 'Toán', time: '07:30 – 09:00', present: '07:00', issue: '07:25' },
+      { name: 'Tiếng Anh', time: '09:20 – 10:20', present: '09:10', issue: '09:15' },
+      { ca: 'ghep', label: 'Lượt môn ghép', name: 'Hóa học / GDKT&PL / Địa lí / Sinh học', time: '10:35 – 11:20', present: '10:25', issue: '10:30' },
+    ],
+  };
+  const officialFor = ses => ses?.khoi === '12' && ses.buoi === 'Sáng' && ses.date
+    ? officialSchedule[BB.fmtShort(ses.date)]
+    : null;
+  const copySchedule = schedule => schedule.map(subject => ({ ...subject }));
+  const caSubjects = () => state.subjects.filter(s => s.ca);
+  const caKeyOf = ses => 'bocTham_' + sessionKey(ses);
+  const slotName = subject => subject.label ? subject.label + ' · ' + subject.name : subject.name;
+  const canInvigilate = t => /^P\.\d+$/.test(t.task) || t.task === 'Văn phòng';
+  const inactiveRoom = 'khong-thi';
+  const caCell = (subject, room) => state.caPlan[subject.ca]?.[room] || {};
+
+  function renderOfficialSchedule() {
+    const schedule = officialFor(state.ses);
+    $('officialSchedule').hidden = !schedule;
+    $('useOfficialSchedule').hidden = !!caSubjects().length;
+    if (!schedule) return;
+    $('officialTimes').innerHTML = '<b>Lịch chính thức khối 12</b><ul>' + schedule.map(subject =>
+      `<li>${esc(slotName(subject))} · Có mặt ${subject.present} · Phát đề ${subject.issue} · Làm bài ${subject.time}</li>`
+    ).join('') + '</ul>';
+    $('assignBtn').textContent = caSubjects().length ? 'Chuẩn bị phân công và nhập bốc thăm' : 'Phân công tự động';
+  }
+
+  $('useOfficialSchedule').addEventListener('click', () => {
+    const schedule = officialFor(state.ses);
+    if (!schedule || !confirm('Nạp các môn và giờ của lịch chính thức cho buổi này? Danh sách môn đang hiển thị sẽ được thay bằng lịch của trường.')) return;
+    state.subjects = copySchedule(schedule);
+    saveSubjects();
+    renderSubjects();
+    renderOfficialSchedule();
+    state.list = null;
+    step(3);
+    renderSisoVang();
+  });
+
+  function caTeachers(list = listForWord()) {
+    return list.filter(canInvigilate).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  }
+
+  function inspectCa(subject, list = listForWord()) {
+    const teachers = new Map(caTeachers(list).map(t => [keyOf(t.orig || t.name), t]));
+    const rooms = new Map(), teacherRooms = new Map(), sizes = {};
+    const missing = [], invalid = [];
+    const names = new Set();
+    let active = 0;
+    for (let room = 1; room <= nRooms(); room++) {
+      const cell = caCell(subject, room);
+      if (cell.teacher === inactiveRoom) continue;
+      active++;
+      if (!cell.teacher) {
+        missing.push(room);
+        continue;
+      }
+      const teacher = teachers.get(cell.teacher);
+      if (!teacher || names.has(keyOf(teacher.name))) {
+        invalid.push(room);
+        continue;
+      }
+      names.add(keyOf(teacher.name));
+      rooms.set(room, teacher);
+      teacherRooms.set(cell.teacher, room);
+      if (cell.size) sizes[room] = cell.size;
+    }
+    return { active, rooms, teacherRooms, sizes, missing, invalid };
+  }
+
+  function caMovement() {
+    const [first, second] = caSubjects();
+    if (!second) return [];
+    const one = inspectCa(first).teacherRooms;
+    const two = inspectCa(second).teacherRooms;
+    return caTeachers().map(t => {
+      const key = keyOf(t.orig || t.name);
+      const p1 = one.get(key), p2 = two.get(key);
+      if (!p1 && !p2) return null;
+      const movement = p1 && p2 ? (p1 === p2 ? 'Tiếp tục gác · giữ phòng' : 'Tiếp tục gác · đổi phòng')
+        : p1 ? 'Về văn phòng sau ca 1' : 'Chờ tại văn phòng, lên phòng ca 2';
+      return { name: t.orig ? t.name + ' (thay ' + t.orig + ')' : t.name, first: p1 ? 'P.' + p1 : 'Văn phòng',
+        second: p2 ? 'P.' + p2 : 'Văn phòng', movement };
+    }).filter(Boolean);
+  }
+
+  function renderCaPanel() {
+    const subjects = caSubjects();
+    $('caPanel').hidden = !subjects.length;
+    $('commonTitle').hidden = !subjects.length;
+    if (!subjects.length) return;
+    $('caInstructions').textContent = 'Thư ký chọn giám thị theo phòng và ca đã bốc thăm. Nếu gác hai ca, chọn cùng tên ở cả hai ca. Phòng không hoạt động thì chọn “Không thi ca này”.';
+    const grid = $('caGrid');
+    grid.style.setProperty('--ca-count', subjects.length);
+    const teachers = caTeachers();
+    const options = teachers.map(t => `<option value="${esc(keyOf(t.orig || t.name))}">${esc(t.name)}${t.orig ? ' · thay ' + esc(t.orig) : ''}</option>`).join('');
+    const heading = `<div class="ca-row ca-head"><b>Phòng</b>${subjects.map(s =>
+      `<span><b>${esc(s.label)} · ${esc(s.time)}</b><small>${esc(s.name)}</small></span>`).join('')}</div>`;
+    grid.innerHTML = heading + Array.from({ length: nRooms() }, (_, i) => {
+      const room = i + 1;
+      return `<div class="ca-row"><b>P.${room}</b>${subjects.map(s => {
+        const cell = caCell(s, room);
+        const label = esc(s.label + ' phòng ' + room);
+        return `<div class="ca-cell"><span class="ca-col-label">${esc(s.label)}</span>
+          <select data-ca="${s.ca}" data-room="${room}" aria-label="Giám thị ${label}">
+            <option value="">Chọn giám thị</option><option value="${inactiveRoom}">Không thi ca này</option>${options}
+          </select>
+          <input data-ca-size="${s.ca}" data-room="${room}" aria-label="Sĩ số ${label}" inputmode="numeric"
+            maxlength="3" placeholder="Sĩ số" value="${esc(cell.size || '')}"${cell.teacher === inactiveRoom ? ' disabled' : ''}>
+        </div>`;
+      }).join('')}</div>`;
+    }).join('');
+    grid.querySelectorAll('select[data-ca]').forEach(select => {
+      const saved = state.caPlan[select.dataset.ca]?.[select.dataset.room]?.teacher || '';
+      select.value = saved;
+      if (select.selectedIndex < 0) select.value = '';
+    });
+    refreshCaStatus();
+  }
+
+  function caProblems(subject, checked = inspectCa(subject)) {
+    const problems = [];
+    if (!checked.active) problems.push('chưa có phòng thi hoạt động');
+    if (checked.missing.length) {
+      const rooms = checked.missing.slice(0, 8).map(p => 'P.' + p).join(', ');
+      problems.push('chưa có giám thị ở ' + rooms + (checked.missing.length > 8 ? ` và ${checked.missing.length - 8} phòng khác` : ''));
+    }
+    if (checked.invalid.length) problems.push('giám thị không còn trong danh sách hoặc bị trùng ở ' + checked.invalid.map(p => 'P.' + p).join(', '));
+    return problems;
+  }
+
+  function refreshCaStatus() {
+    const subjects = caSubjects();
+    $('caGrid').querySelectorAll('select[aria-invalid]').forEach(select => select.removeAttribute('aria-invalid'));
+    const summaries = subjects.map(subject => {
+      const status = inspectCa(subject);
+      const issues = caProblems(subject, status);
+      status.invalid.forEach(room => {
+        $('caGrid').querySelector(`select[data-ca="${subject.ca}"][data-room="${room}"]`)?.setAttribute('aria-invalid', 'true');
+      });
+      return `<li><b>${esc(subject.label)} · ${status.rooms.size}/${status.active} phòng đã có giám thị</b>${issues.length ? ' — ' + esc(issues.join('; ')) : ''}</li>`;
+    });
+    $('caStatus').innerHTML = '<ul class="help">' + summaries.join('') + '</ul>';
+    $('caMovement').hidden = subjects.length !== 2;
+    $('handoverBtn').hidden = subjects.length !== 2;
+    const groups = new Map();
+    for (const entry of caMovement()) {
+      if (!groups.has(entry.movement)) groups.set(entry.movement, []);
+      groups.get(entry.movement).push(entry);
+    }
+    $('caMovementList').innerHTML = [...groups].map(([movement, entries]) =>
+      `<div><b>${esc(movement)} (${entries.length})</b><ul>${entries.map(entry =>
+        `<li>${esc(entry.name)} · ${esc(entry.first)} → ${esc(entry.second)}</li>`).join('')}</ul></div>`
+    ).join('') || '<p class="help">Danh sách hiện sau khi thư ký nhập kết quả bốc thăm.</p>';
+  }
+
+  $('caGrid').addEventListener('change', e => {
+    const input = e.target;
+    const ca = input.dataset.ca || input.dataset.caSize;
+    const room = input.dataset.room;
+    if (!ca || !room) return;
+    const plan = state.caPlan[ca] ||= {};
+    const cell = plan[room] ||= {};
+    if (input.dataset.ca) {
+      const duplicate = Object.keys(plan).find(p => p !== room && +p <= nRooms() && plan[p].teacher === input.value);
+      if (input.value && input.value !== inactiveRoom && duplicate) {
+        toast(`Giám thị đã có P.${duplicate} trong cùng ca. Bỏ phân công ở phòng đó trước khi chuyển phòng.`, 'err');
+        input.value = cell.teacher || '';
+        return;
+      }
+      cell.teacher = input.value;
+      input.removeAttribute('aria-invalid');
+      $('caGrid').querySelector(`input[data-ca-size="${ca}"][data-room="${room}"]`).disabled = input.value === inactiveRoom;
+    } else {
+      cell.size = input.value.replace(/\D/g, '').slice(0, 3);
+      input.value = cell.size;
+    }
+    if (!store.set(caKeyOf(state.ses), state.caPlan)) toast('Trình duyệt chưa lưu được kết quả bốc thăm. Hãy giữ trang đang mở.', 'err');
+    refreshCaStatus();
+    renderOut();
+  });
+
+  $('handoverBtn').addEventListener('click', async () => {
+    const subjects = caSubjects();
+    if (!checkCaBeforeExport(subjects)) return;
+    const button = $('handoverBtn');
+    setBusy(button, true);
+    try {
+      const ctx = buildCtx();
+      const file = BB.handoverName(ctx);
+      download(file, await docx.Packer.toBlob(BB.buildHandover(ctx, subjects, caMovement())));
+      toast('Đã tạo bảng điều động giám thị.');
+    } catch (err) {
+      exportFail(err);
+      toast('Chưa tạo được bảng điều động giám thị.', 'err');
+    } finally {
+      setBusy(button, false);
+    }
+  });
 
   /* ---------- Tự chọn người gác hành lang, văn phòng ---------- */
   const isDh = t => /đh|điều hành/i.test(t.v);
@@ -552,7 +786,11 @@
   $('hall').addEventListener('change', renderPins);
   $('rooms').addEventListener('change', renderPins);
   $('reassign').addEventListener('click', () => {
-    if (doAssign(true)) toast('Đã phân công lại từ đầu.');
+    if (officialFor(state.ses)) {
+      state.commonOverrides = {};
+      store.del('nhiemVu_' + sessionKey(state.ses));
+    }
+    if (doAssign(true)) toast(caSubjects().length ? 'Đã phân công lại các môn thi chung.' : 'Đã phân công lại từ đầu.');
   });
 
   /* =========================================================
@@ -593,6 +831,7 @@
     fillThayList();
     renderStats();
     renderHv();
+    renderCaPanel();
     tkHelp();
   }
 
@@ -605,10 +844,11 @@
     return hvOn;
   }
   function hvActive() {
-    return hvIsOn() && namedSubjects().length > 1;
+    return hvIsOn() && commonSubjects().length > 1;
   }
+  const commonSubjects = () => namedSubjects().filter(s => !s.ca);
   function renderHv() {
-    const subj = namedSubjects();
+    const subj = commonSubjects();
     const show = !!state.list && subj.length > 1;
     $('hvBox').hidden = !show;
     $('pcTable').querySelectorAll('.hv').forEach(x => x.remove());
@@ -766,6 +1006,7 @@
       const th = state.thay[orig];
       toast(inFile ? `${th.name} (${th.to || 'chưa rõ môn'}) gác thay cho ${orig}.` : `${th.name} gác thay cho ${orig}. Thầy cô gõ môn của người này ở cột Tổ.`);
     }
+    if (officialFor(state.ses)) store.set('thay_' + sessionKey(state.ses), state.thay);
     renderTable();
     renderOut();
   }
@@ -774,6 +1015,7 @@
     if (toIn) {
       const th = state.thay[toIn.dataset.thayTo];
       if (th) th.to = BB.norm(toIn.value);
+      if (officialFor(state.ses)) store.set('thay_' + sessionKey(state.ses), state.thay);
       renderOut();
       return;
     }
@@ -785,8 +1027,15 @@
     const s = e.target.closest('select[data-idx]');
     if (!s) return;
     const t = state.list.find(x => x.idx === +s.dataset.idx);
-    if (t) t.task = s.value;
+    if (t) {
+      t.task = s.value;
+      if (officialFor(state.ses)) {
+        state.commonOverrides[keyOf(t.name)] = t.task;
+        store.set('nhiemVu_' + sessionKey(state.ses), state.commonOverrides);
+      }
+    }
     renderTable();
+    renderOut();
     const again = $('pcTable').querySelector(`select[data-idx="${s.dataset.idx}"]`);
     if (again) again.focus();
   });
@@ -995,31 +1244,29 @@
   }
   /* Dòng "SBD vắng" dưới mỗi ô sĩ số: cùng dữ liệu với mục "Học sinh vắng thi" ở bước 5 */
   function sisoVangMon() {
-    const subj = namedSubjects().map(s => s.name.trim());
-    if (!subj.length) return '';
-    if (!subj.includes(state.sisoVangMon)) state.sisoVangMon = subj[0];
-    return state.sisoVangMon;
+    const subjects = namedSubjects();
+    return subjects.find(s => BB.subjectId(s) === state.sisoVangMon) || subjects[0];
   }
   function renderSisoVang() {
-    const subj = namedSubjects().map(s => s.name.trim());
-    const mon = sisoVangMon();
+    const subjects = namedSubjects();
+    const selected = sisoVangMon();
     const sel = $('sisoVangMon');
-    sel.innerHTML = subj.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
-    if (mon) sel.value = mon;
-    $('sisoVangPick').hidden = subj.length < 2;
-    $('sisoVangNote').textContent = !mon
-      ? 'Ô "SBD vắng" dưới mỗi phòng dùng được khi đã có tên môn thi.'
-      : subj.length < 2
-        ? `Ô "SBD vắng" dưới mỗi phòng là số báo danh học sinh vắng môn ${mon.toUpperCase()}.`
-        : 'Ô "SBD vắng" dưới mỗi phòng là của môn đang chọn. Đổi môn để điền cho môn khác.';
-    const v = (mon && state.vang && state.vang[BB.subjKey(mon)]) || {};
-    const m = siSo();
+    sel.innerHTML = subjects.map(s => `<option value="${esc(BB.subjectId(s))}">${esc(slotName(s))}</option>`).join('');
+    if (selected) sel.value = BB.subjectId(selected);
+    $('sisoVangPick').hidden = subjects.length < 2;
+    $('sisoVangNote').textContent = !selected
+      ? 'Ô “SBD vắng” dùng được khi đã có tên môn thi.'
+      : selected.ca
+        ? `Đang nhập SBD vắng của ${slotName(selected)}. Sĩ số riêng của ca được nhập ở bước 4.`
+        : `Đang nhập SBD vắng của môn ${selected.name.trim()}.`;
+    const v = selected ? vangOf(selected) : {};
+    const m = selected?.ca ? inspectCa(selected, state.list ? listForWord() : []).sizes : siSo();
     document.querySelectorAll('#sisoGrid input[data-vroom]').forEach(inp => {
       const p = +inp.dataset.vroom;
       const list = v[p] || [];
       if (document.activeElement !== inp) inp.value = list.join(', ');
       inp.title = list.length ? `Vắng ${list.length}: ${list.join(', ')}` : '';
-      inp.disabled = !mon;
+      inp.disabled = !selected || (selected.ca && caCell(selected, p).teacher === inactiveRoom);
       inp.classList.toggle('has', list.length > 0);
       const cm = $('sisoGrid').querySelector(`[data-cm="${p}"]`);
       cm.textContent = list.length ? (m[p] ? `Có mặt ${Math.max(0, +m[p] - list.length)}` : `Vắng ${list.length}`) : '';
@@ -1029,7 +1276,7 @@
     const mon = sisoVangMon();
     if (!mon) return;
     const p = +inp.dataset.vroom;
-    const k = BB.subjKey(mon);
+    const k = BB.subjectId(mon);
     const v = (state.vang[k] = state.vang[k] || {});
     const want = inp.value.normalize('NFC').split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
     const keep = [], dup = [];
@@ -1045,7 +1292,7 @@
     saveVang();
     inp.value = keep.join(', ');
     if (dup.length) toast(`Không thêm số báo danh trùng: ${dup.join(', ')}.`, 'warn');
-    else if (before !== keep.join(',')) toast(keep.length ? `Đã lưu ${keep.length} học sinh vắng ở P.${p} môn ${mon}.` : `Đã xóa học sinh vắng ở P.${p} môn ${mon}.`);
+    else if (before !== keep.join(',')) toast(keep.length ? `Đã lưu ${keep.length} học sinh vắng ở P.${p} · ${slotName(mon)}.` : `Đã xóa học sinh vắng ở P.${p} · ${slotName(mon)}.`);
     if (state.list) renderOut();
     else renderSisoVang();
   }
@@ -1202,7 +1449,7 @@
     $('outList').innerHTML = subj.length
       ? subj
           .map(
-            (s, i) => `<div class="out"><b>${esc(s.name.trim().toUpperCase())}</b><small>${esc(s.time.trim() || 'Chưa nhập giờ làm bài')}<br>${esc(parts)}${i > 0 && hvActive() ? ', giám thị đổi phòng' : ''}${vangCount(s.name) ? esc(`, ${vangCount(s.name)} HS vắng`) : ''}</small>
+            (s, i) => `<div class="out"><b>${esc(slotName(s).trim().toUpperCase())}</b><small>${esc(s.time.trim() || 'Chưa nhập giờ làm bài')}<br>${esc(parts)}${s.ca ? ', theo kết quả bốc thăm' : commonSubjects().indexOf(s) > 0 && hvActive() ? ', giám thị đổi phòng' : ''}${vangCount(s) ? esc(`, ${vangCount(s)} HS vắng`) : ''}</small>
       <button type="button" class="btn btn-primary" data-out="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Tải file Word</button></div>`,
           )
           .join('')
@@ -1212,8 +1459,8 @@
   }
 
   /* ---------- Học sinh vắng thi (in vào cột "SBD học sinh vắng" của Bảng 3) ---------- */
-  const vangOf = name => state.vang[BB.subjKey(name)] || {};
-  const vangCount = name => Object.values(vangOf(name)).reduce((n, a) => n + a.length, 0);
+  const vangOf = subject => state.vang[BB.subjectId(subject)] || {};
+  const vangCount = subject => Object.values(vangOf(subject)).reduce((n, a) => n + a.length, 0);
   function saveVang() {
     for (const k of Object.keys(state.vang)) {
       for (const p of Object.keys(state.vang[k])) if (!state.vang[k][p].length) delete state.vang[k][p];
@@ -1226,22 +1473,23 @@
     const subj = namedSubjects();
     $('vangBox').hidden = !subj.length;
     if (!subj.length) return;
-    const rooms = (state.list || []).filter(t => /^P\.\d+$/.test(t.task)).map(t => +t.task.slice(2)).sort((a, b) => a - b);
+    const commonRooms = (state.list || []).filter(t => /^P\.\d+$/.test(t.task)).map(t => +t.task.slice(2)).sort((a, b) => a - b);
     const blocks = subj
       .map(s => {
-        const v = vangOf(s.name);
+        const v = vangOf(s);
+        const rooms = s.ca ? [...inspectCa(s).rooms.keys()] : commonRooms;
         const ps = Object.keys(v).map(Number).sort((a, b) => a - b);
         if (!ps.length) return '';
         const rows = ps
           .map(p => {
             const miss = !rooms.includes(p) ? ' <em>(phòng này không có trong phân công, sẽ không in)</em>' : '';
             const chips = v[p]
-              .map(sbd => `<span class="vang-chip">${esc(sbd)}<button type="button" data-vang-del="${esc(s.name.trim())}|${p}|${esc(sbd)}" aria-label="Xóa số báo danh ${esc(sbd)} ở phòng ${p}">×</button></span>`)
+              .map(sbd => `<span class="vang-chip">${esc(sbd)}<button type="button" data-vang-del="${esc(BB.subjectId(s))}|${p}|${esc(sbd)}" aria-label="Xóa số báo danh ${esc(sbd)} ở phòng ${p}">×</button></span>`)
               .join('');
             return `<div class="vang-row"><span class="vang-p">P.${p}</span><span class="vang-chips">${chips}</span>${miss}</div>`;
           })
           .join('');
-        return `<div class="vang-subj"><b>${esc(s.name.trim().toUpperCase())}</b> <small>${vangCount(s.name)} học sinh vắng</small>${rows}</div>`;
+        return `<div class="vang-subj"><b>${esc(slotName(s).trim().toUpperCase())}</b> <small>${vangCount(s)} học sinh vắng</small>${rows}</div>`;
       })
       .join('');
     $('vangList').innerHTML = blocks || '<p class="help">Chưa nhập học sinh vắng nào. Nếu có học sinh vắng, bấm nút trên để gõ số báo danh ở bảng sĩ số.</p>';
@@ -1256,8 +1504,8 @@
   $('vangList').addEventListener('click', e => {
     const b = e.target.closest('[data-vang-del]');
     if (!b) return;
-    const [name, p, sbd] = b.dataset.vangDel.split('|');
-    const v = vangOf(name);
+    const [key, p, sbd] = b.dataset.vangDel.split('|');
+    const v = state.vang[key] || {};
     if (v[p]) v[p] = v[p].filter(x => x !== sbd);
     saveVang();
     toast(`Đã xóa số báo danh ${sbd} ở P.${p}.`);
@@ -1275,14 +1523,39 @@
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
-  // Môn thứ hai trở đi: nếu bật hoán vị thì giám thị coi phòng khác môn trước
-  const makeBlob = (ctx, subject, index, count, rotate) => {
-    const docCtx = rotate && index > 0 ? { ...ctx, list: BB.rotateRooms(ctx.list, index, count) } : ctx;
-    return docx.Packer.toBlob(BB.buildDoc(docCtx, subject));
-  };
+  function exportContext(ctx, subject, common, rotate) {
+    if (subject.ca) {
+      const status = inspectCa(subject, ctx.list);
+      return {
+        ...ctx,
+        siSo: status.sizes,
+        list: ctx.list.map(t => {
+          if (!canInvigilate(t)) return t;
+          const room = status.teacherRooms.get(keyOf(t.orig || t.name));
+          return { ...t, task: room ? 'P.' + room : 'Văn phòng' };
+        }),
+      };
+    }
+    const index = common.indexOf(subject);
+    return rotate && index > 0 ? { ...ctx, list: BB.rotateRooms(ctx.list, index, common.length) } : ctx;
+  }
 
-  function beforeExport(subjects) {
-    if (!state.list || !checkSubjects(subjects)) {
+  function checkCaBeforeExport(subjects) {
+    for (const subject of subjects.filter(s => s.ca)) {
+      const problems = caProblems(subject);
+      if (!problems.length) continue;
+      goToStep(4);
+      const status = inspectCa(subject);
+      const room = status.invalid[0] || status.missing[0];
+      if (room) $('caGrid').querySelector(`select[data-ca="${subject.ca}"][data-room="${room}"]`)?.focus({ preventScroll: true });
+      toast(`${subject.label}: ${problems[0]}. Kiểm tra bảng bốc thăm trước khi xuất.`, 'err');
+      return false;
+    }
+    return true;
+  }
+
+  function beforeExport(subjects, selected = subjects) {
+    if (!state.list || !checkSubjects(subjects) || !checkCaNames()) {
       goToStep(3);
       return false;
     }
@@ -1291,8 +1564,8 @@
       toast('Trang chưa tải xong thư viện ' + miss.join(', ') + '. Thầy cô tải lại trang (F5).', 'err');
       return false;
     }
-    const w = renderStats();
-    if (w.length) toast('Lưu ý: phân công còn chỗ chưa ổn (xem bước 4). File vẫn được tạo.');
+    if (!checkCaBeforeExport(selected)) return false;
+    if (selected.some(s => !s.ca) && renderStats().length) toast('Phân công môn chung còn chỗ cần kiểm tra ở bước 4. File vẫn được tạo.');
     return true;
   }
   function exportDone(text) {
@@ -1306,15 +1579,15 @@
   $('outList').addEventListener('click', async e => {
     const b = e.target.closest('[data-out]');
     const subjects = namedSubjects();
-    if (!b || !beforeExport(subjects)) return;
-    const index = +b.dataset.out;
-    const s = subjects[index];
-    if (!s) return;
+    if (!b) return;
+    const s = subjects[+b.dataset.out];
+    if (!s || !beforeExport(subjects, [s])) return;
     setBusy(b, true);
     try {
       const ctx = buildCtx();
       const name = BB.fileName(ctx, s);
-      download(name, await makeBlob(ctx, s, index, subjects.length, hvIsOn()));
+      const doc = BB.buildDoc(exportContext(ctx, s, commonSubjects(), hvIsOn()), s);
+      download(name, await docx.Packer.toBlob(doc));
       exportDone('Đã tạo file ' + name);
     } catch (err) {
       exportFail(err);
@@ -1333,16 +1606,21 @@
       const ctx = buildCtx();
       const z = new JSZip();
       const used = new Set();
+      const common = commonSubjects();
+      const contexts = subjects.map(subject => exportContext(ctx, subject, common, rotate));
+      const slots = caSubjects();
+      const handover = slots.length === 2 ? BB.buildHandover(ctx, slots, caMovement()) : null;
       for (const [index, subject] of subjects.entries()) {
         const base = BB.fileName(ctx, subject).slice(0, -5);
         let name = base + '.docx';
         for (let suffix = 2; used.has(name.toLowerCase()); suffix++) name = `${base} (${suffix}).docx`;
         used.add(name.toLowerCase());
-        z.file(name, await makeBlob(ctx, subject, index, subjects.length, rotate));
+        z.file(name, await docx.Packer.toBlob(BB.buildDoc(contexts[index], subject)));
       }
+      if (handover) z.file(BB.handoverName(ctx), await docx.Packer.toBlob(handover));
       const name = BB.zipName(ctx);
       download(name, await z.generateAsync({ type: 'blob' }));
-      exportDone(`Đã tạo file ${name} (${subjects.length} môn)`);
+      exportDone(`Đã tạo file ${name} (${subjects.length} môn/ca${handover ? ' và bảng điều động' : ''})`);
     } catch (err) {
       exportFail(err);
     } finally {
