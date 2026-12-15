@@ -426,7 +426,9 @@ var BB = (function () {
       W_P = 10488;
     const SUB = norm(subj.name).toUpperCase(),
       TIME = norm(subj.time),
-      TK = norm(ctx.tk || ctx.dh || '');
+      HD = norm(ctx.hd || ctx.dh || ''), // thư ký hội đồng thi (BGH phân công; trống = người điều hành như bản cũ)
+      HD_NOTE = HD && !norm(ctx.hd || '') ? ' (Điều hành – Giám sát)' : '',
+      GB = norm(ctx.tk || ''); // thư ký buổi thi = người ghi biên bản
     const dateTxt = `${ctx.buoi} – ${ctx.thu}, ${ctx.dateLong}${ctx.khoi ? ' – Khối ' + ctx.khoi : ''}`;
     const dateShort = `${ctx.buoi} – ${ctx.thu}, ${ctx.dateShort}${ctx.khoi ? ' – Khối ' + ctx.khoi : ''}`;
 
@@ -491,8 +493,8 @@ var BB = (function () {
         rows.push(
           new TableRow({
             children: [
-              ic([k('Thư ký hội đồng thi: '), t(TK ? TK + (ctx.tk ? '' : ' (Điều hành – Giám sát)') : '')], h),
-              ic([k('Người ghi biên bản: '), t('.................................................................')], W - h),
+              ic([k('Thư ký hội đồng thi: '), t(HD ? HD + HD_NOTE : '')], h),
+              ic([k('Người ghi biên bản: '), t(GB || '.................................................................')], W - h),
             ],
           }),
         );
@@ -862,7 +864,7 @@ var BB = (function () {
                 children: [
                   P(t('THƯ KÝ HỘI ĐỒNG THI', { bold: true, size: 23 }), { al: C, b: 140 }),
                   P(t('(Ký và ghi rõ họ tên)', { italics: true, size: 20 }), { al: C, a: 700 }),
-                  P(t(TK, { bold: true, size: 23 }), { al: C }),
+                  P(t(HD, { bold: true, size: 23 }), { al: C }),
                 ],
               }),
               new TableCell({
@@ -871,7 +873,7 @@ var BB = (function () {
                 children: [
                   P(t('NGƯỜI GHI BIÊN BẢN', { bold: true, size: 23 }), { al: C, b: 140 }),
                   P(t('(Ký và ghi rõ họ tên)', { italics: true, size: 20 }), { al: C, a: 700 }),
-                  P(t('')),
+                  GB ? P(t(GB, { bold: true, size: 23 }), { al: C }) : P(t('')),
                 ],
               }),
             ],
