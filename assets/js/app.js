@@ -54,6 +54,7 @@
     seatFile: null, // sơ đồ chỗ ngồi từ file tải lên { name, rows, cols }
     tk: '', // thư ký buổi thi = người ghi biên bản (trống = để chỗ ghi tay)
     hd: '', // thư ký hội đồng thi do BGH phân công (trống = người điều hành)
+    siso: {}, // sĩ số: { phòng: 'số' }
     vang: {}, // học sinh vắng: { môn: { phòng: [SBD, …] } }
   };
 
@@ -309,6 +310,7 @@
     const pins = store.get(pinKeyOf(state.ses), {});
     state.pins = pins && typeof pins === 'object' ? pins : {};
     renderPins();
+    loadSiSo();
     $('tkInp').value = state.tk;
     $('hdInp').value = state.hd;
     fillTeacherList();
@@ -697,40 +699,163 @@
   /* =========================================================
      Bước 5 – xuất biên bản
      ========================================================= */
+  /* ---------- Sĩ số: mỗi phòng một ô ---------- */
+  const sisoKeyOf = ses => 'siso_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
+  const sisoKhoiKey = ses => 'sisoK_' + (ses && ses.khoi ? ses.khoi : '');
+  function loadSiSo() {
+    let m = state.ses ? store.get(sisoKeyOf(state.ses), null) : null;
+    if (!m || typeof m !== 'object') m = state.ses ? store.get(sisoKhoiKey(state.ses), {}) : {};
+    state.siso = m && typeof m === 'object' ? m : {};
+    renderSiSo();
+  }
+  function saveSiSo() {
+    if (!state.ses) return;
+    store.set(sisoKeyOf(state.ses), state.siso);
+    if (state.ses.khoi) store.set(sisoKhoiKey(state.ses), state.siso);
+  }
   function siSo() {
-    const raw = $('siso').value.match(/\d+/g) || [];
     const out = {};
-    if (raw.length === 1) for (let i = 1; i <= nRooms(); i++) out[i] = raw[0];
-    else raw.forEach((v, i) => (out[i + 1] = v));
+    const n = nRooms();
+    Object.keys(state.siso || {}).forEach(k => {
+      const v = String(state.siso[k] || '').trim();
+      if (+k >= 1 && +k <= n && /^\d+$/.test(v)) out[+k] = v;
+    });
     return out;
   }
-  // Dòng nhắc dưới ô Sĩ số: trang đã hiểu sĩ số thế nào
+  // Ghép các phòng liền nhau: P.3, P.4, P.5 -> P.3–P.5
+  function ranges(list) {
+    const out = [];
+    for (let i = 0; i < list.length; i++) {
+      let j = i;
+      while (j + 1 < list.length && list[j + 1] === list[j] + 1) j++;
+      out.push(j > i ? `P.${list[i]}–P.${list[j]}` : `P.${list[i]}`);
+      i = j;
+    }
+    return out.join(', ');
+  }
   function sisoCheck() {
     const el = $('sisoCheck');
-    const raw = $('siso').value.match(/\d+/g) || [];
     const n = nRooms();
+    const m = siSo();
+    const filled = Object.keys(m).length;
+    const total = Object.values(m).reduce((t, v) => t + +v, 0);
     el.classList.remove('warn');
-    if (!raw.length) {
-      el.textContent = '';
+    if (!filled) {
+      el.textContent = 'Chưa nhập sĩ số phòng nào. Cột Sĩ số của Bảng 3 sẽ để trống để ghi tay.';
       return;
     }
-    if (raw.length === 1) {
-      el.textContent = `Trang hiểu: cả ${n} phòng đều có ${raw[0]} học sinh.`;
-      return;
-    }
-    const show = raw.slice(0, 4).map((v, i) => `P.${i + 1} = ${v}`).join(', ') + (raw.length > 4 ? ', …' : '');
-    let msg = `Trang hiểu: ${show} (đã nhập ${raw.length} phòng`;
-    if (raw.length < n) {
-      msg += `, còn ${n - raw.length} phòng chưa có sĩ số sẽ để trống).`;
-      el.classList.add('warn');
-    } else if (raw.length > n) {
-      msg += `, nhiều hơn ${n} phòng thi; số thừa không dùng).`;
-      el.classList.add('warn');
-    } else msg += ', đủ các phòng).';
-    el.textContent = msg;
+    const miss = [];
+    for (let i = 1; i <= n; i++) if (!m[i]) miss.push(i);
+    el.textContent = `Đã nhập ${filled}/${n} phòng, tổng ${total} học sinh.` + (miss.length ? ` Phòng chưa nhập (sẽ để trống): ${ranges(miss)}.` : '');
+    if (miss.length) el.classList.add('warn');
+    document.querySelectorAll('#sisoGrid input').forEach(inp => inp.classList.toggle('empty', !m[+inp.dataset.siso]));
   }
-  $('siso').addEventListener('input', sisoCheck);
-  $('rooms').addEventListener('change', sisoCheck);
+  function renderSiSo() {
+    const n = nRooms();
+    let h = '';
+    for (let i = 1; i <= n; i++) {
+      const v = state.siso && state.siso[i] != null ? String(state.siso[i]) : '';
+      h += `<label class="siso-cell"><span>P.${i}</span><input data-siso="${i}" value="${esc(v)}" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Sĩ số phòng ${i}"></label>`;
+    }
+    $('sisoGrid').innerHTML = h;
+    sisoCheck();
+  }
+  function fillSiSo(map) {
+    state.siso = {};
+    Object.keys(map).forEach(k => (state.siso[+k] = String(map[k])));
+    saveSiSo();
+    renderSiSo();
+  }
+  $('sisoGrid').addEventListener('input', e => {
+    const inp = e.target.closest('input[data-siso]');
+    if (!inp) return;
+    const v = inp.value.replace(/\D/g, '').slice(0, 3);
+    if (v !== inp.value) inp.value = v;
+    if (v) state.siso[+inp.dataset.siso] = v;
+    else delete state.siso[+inp.dataset.siso];
+    saveSiSo();
+    sisoCheck();
+  });
+  $('sisoGrid').addEventListener('keydown', e => {
+    const inp = e.target.closest('input[data-siso]');
+    if (!inp || e.key !== 'Enter') return;
+    e.preventDefault();
+    const next = $('sisoGrid').querySelector(`input[data-siso="${+inp.dataset.siso + 1}"]`);
+    if (next) {
+      next.focus();
+      next.select();
+    }
+  });
+  // Dán cả dãy số (từ Excel hoặc "P.1: 24 …") vào một ô: trang chia ra các phòng, bắt đầu từ ô đang dán
+  $('sisoGrid').addEventListener('paste', e => {
+    const inp = e.target.closest('input[data-siso]');
+    if (!inp) return;
+    const text = (e.clipboardData || window.clipboardData).getData('text');
+    if (!text || (text.match(/\d+/g) || []).length < 2) return;
+    e.preventDefault();
+    const parsed = BB.parseSiSo(text, 0);
+    const labeled = /p(h[oòóỏõọ]ng)?\s*\.?\s*\d/i.test(text);
+    const start = +inp.dataset.siso;
+    const vals = Object.keys(parsed)
+      .map(Number)
+      .sort((a, b) => a - b);
+    vals.forEach(k => {
+      const room = labeled ? k : start + k - 1;
+      if (room >= 1 && room <= nRooms()) state.siso[room] = String(+parsed[k]);
+    });
+    saveSiSo();
+    renderSiSo();
+    toast(`Đã dán sĩ số cho ${vals.length} phòng. Thầy cô xem lại từng ô.`);
+  });
+  $('rooms').addEventListener('change', renderSiSo);
+  $('sisoAllBtn').addEventListener('click', () => {
+    const v = ($('sisoAllVal').value || '').replace(/\D/g, '').slice(0, 3) || String(nSeats());
+    $('sisoAllVal').value = v;
+    const map = {};
+    for (let i = 1; i <= nRooms(); i++) map[i] = v;
+    fillSiSo(map);
+    $('rosterMsg').innerHTML = '';
+    toast(`Đã điền sĩ số ${v} cho cả ${nRooms()} phòng. Phòng nào khác thì sửa riêng ô đó.`);
+  });
+  $('sisoAllVal').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      $('sisoAllBtn').click();
+    }
+  });
+  $('sisoClear').addEventListener('click', () => {
+    fillSiSo({});
+    $('rosterMsg').innerHTML = '';
+    toast('Đã xóa sĩ số các phòng.');
+  });
+  $('rosterFile').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    const msg = $('rosterMsg');
+    if (libsReady().length) {
+      msg.innerHTML = alertHtml('err', 'Trang chưa tải xong.', '<p>Thầy cô đợi vài giây rồi chọn lại file.</p>');
+      return;
+    }
+    try {
+      checkExcelFile(f);
+      const res = BB.parseRoster(await readFile(f));
+      const map = {};
+      res.rooms.forEach(r => (map[r.p] = String(r.n)));
+      fillSiSo(map);
+      const n = nRooms();
+      const notes = [];
+      if (res.byOrder) notes.push('Tên phòng trong file không có số rõ ràng nên trang đánh P.1, P.2… theo thứ tự xuất hiện trong file.');
+      if (res.rooms.length !== n) notes.push(`File có ${res.rooms.length} phòng, còn ô Số phòng thi đang là ${n}. Thầy cô kiểm tra lại số phòng.`);
+      msg.innerHTML = alertHtml(
+        notes.length ? 'warn' : 'ok',
+        `Đã đếm sĩ số ${res.rooms.length} phòng, tổng ${res.total} học sinh`,
+        `<p>${esc(f.name)}</p>` + notes.map(x => `<p>${esc(x)}</p>`).join(''),
+      );
+    } catch (err) {
+      msg.innerHTML = errorHtml(err, 'Không đọc được file danh sách thí sinh.');
+    }
+  });
   // Danh sách đưa vào biên bản: ai có người gác thay thì ghi tên người gác, kèm "(thay …)"
   function listForWord() {
     return state.list.map(t => {

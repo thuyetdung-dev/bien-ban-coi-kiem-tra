@@ -254,6 +254,21 @@ input[aria-invalid='true'] { border-color: var(--danger); }
 .more .grid-2 { margin-top: 8px; }
 .more summary .sum-text { display: grid; gap: 2px; padding: 8px 0; }
 .more summary .sum-text small { font-weight: 400; font-size: 13.5px; color: var(--muted); line-height: 1.4; }
+.siso-field { grid-column: 1 / -1; }
+.siso-field > .help:first-of-type { margin: 0 0 10px; }
+.siso-all { display: inline-flex; align-items: center; gap: 6px; }
+.field .siso-all label { display: inline; margin: 0; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.siso-all input { width: 64px; min-height: 40px; text-align: center; padding: 0 6px; }
+.siso-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin-top: 4px; }
+.field .siso-grid .siso-cell { display: grid; gap: 3px; margin: 0; }
+.siso-cell span { font-size: 13px; font-weight: 700; color: var(--ink-2); text-align: center; }
+.siso-cell input { min-height: 42px; text-align: center; font-size: 16px; font-weight: 600; padding: 0 4px; width: 100%; }
+.siso-cell input.empty { background: var(--surface-2); border-style: dashed; }
+@media (max-width: 640px) { .siso-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .siso-all { width: 100%; } .siso-all .btn { flex: 1; } }
+.siso-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.field .siso-tools label.btn, .siso-tools .btn { display: inline-flex; align-items: center; gap: 6px; }
+.siso-tools .btn svg { width: 18px; height: 18px; margin: 0; }
+#rosterMsg .alert { margin: 0 0 8px; }
 .siso-check:empty { display: none; }
 .siso-check { color: var(--ok); }
 .siso-check.warn { color: var(--warn, #b45309); }
