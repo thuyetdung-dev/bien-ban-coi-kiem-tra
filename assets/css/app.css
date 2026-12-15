@@ -473,3 +473,35 @@ table.pc td.task .hv { display: block; margin-top: 3px; font-size: 13px; font-we
 .hs-row:has(#hsFile:focus-visible) label,
 .seat-file:has(#seatFile:focus-visible) label,
 .siso-tools:has(#rosterFile:focus-visible) label[for='rosterFile'] { box-shadow: var(--focus); }
+
+/* ---------- Bốc thăm theo ca ---------- */
+.schedule-note, .ca-panel { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 16px; margin-bottom: 18px; }
+.schedule-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.schedule-note ul { margin: 8px 0 0; padding-inline-start: 20px; color: var(--ink-2); font-size: 14px; }
+.subj .ca-label { grid-column: 1 / -1; color: var(--primary); font-size: 13px; font-weight: 700; }
+.ca-panel h3, .common-title { font-size: 17px; }
+.common-title { margin-bottom: 12px; }
+.ca-grid { margin-top: 16px; }
+.ca-row { display: grid; grid-template-columns: minmax(58px, .26fr) repeat(var(--ca-count), minmax(0, 1fr)); gap: 8px; align-items: start; border-top: 1px solid var(--line); padding: 8px 0; }
+.ca-row > b { align-self: center; }
+.ca-cell { display: flex; gap: 6px; align-items: center; }
+.ca-cell span { font-size: 13px; font-weight: 600; }
+.ca-row input { width: 66px; flex: none; min-height: 42px; padding: 6px; }
+.ca-row select { min-height: 42px; padding: 6px; }
+.ca-row select[aria-invalid="true"] { border-color: var(--danger); }
+.ca-col-label { display: none; }
+.ca-head { border-top: 0; color: var(--primary); font-size: 14px; }
+.ca-head span small { display: block; color: var(--ink-2); font-weight: 400; }
+.ca-movement { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: 12px; }
+.ca-movement ul { padding-inline-start: 18px; margin: 6px 0; font-size: 14px; }
+.ca-actions { margin: 14px 0 0; }
+@media (max-width: 700px) {
+  .ca-row { grid-template-columns: minmax(0, 1fr); }
+  .ca-head { display: none; }
+  .ca-cell { display: grid; grid-template-columns: minmax(0, 1fr) 66px; }
+  .ca-col-label { display: block; grid-column: 1 / -1; }
+  .ca-cell input { grid-column: 2; }
+  .subj .ca-label { grid-column: 1 / -1; grid-row: 1; }
+  .subj:has(.ca-label) input[data-k='time'] { grid-row: 3; }
+  .subj:has(.ca-label) .del { grid-row: 2 / span 2; }
+}
