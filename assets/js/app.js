@@ -488,7 +488,67 @@
     $('pcTable').tBodies[0].innerHTML = html;
     fillTeacherList();
     renderStats();
+    renderHv();
   }
+
+  /* ---------- Hoán vị phòng coi giữa các môn trong cùng buổi ---------- */
+  // Bật sẵn. Môn đầu coi theo cột Nhiệm vụ; các môn sau mỗi giám thị dời sang phòng khác theo vòng tròn.
+  // (dùng var + hàm để gọi được cả khi trang vừa mở, trước khi tới dòng này)
+  var hvOn;
+  function hvIsOn() {
+    if (hvOn === undefined) hvOn = store.get('hoanvi', true) !== false;
+    return hvOn;
+  }
+  function hvActive() {
+    return hvIsOn() && namedSubjects().length > 1;
+  }
+  function renderHv() {
+    const subj = namedSubjects();
+    const show = !!state.list && subj.length > 1;
+    $('hvBox').hidden = !show;
+    $('pcTable').querySelectorAll('.hv').forEach(x => x.remove());
+    if (!show) return;
+    $('hvChk').checked = hvIsOn();
+    const names = subj.map(x => x.name.trim().toUpperCase());
+    const roomT = state.list.filter(t => /^P\.\d+$/.test(t.task)).sort((a, b) => +a.task.slice(2) - +b.task.slice(2));
+    const R = roomT.length;
+    if (!hvIsOn()) {
+      $('hvNote').textContent = `Đang tắt: mỗi giám thị coi cùng một phòng cho cả ${subj.length} môn.`;
+      return;
+    }
+    if (R < 2) {
+      $('hvNote').textContent = 'Cần ít nhất 2 phòng thì mới đổi phòng giữa các môn được.';
+      return;
+    }
+    const lists = subj.map((_, i) => BB.rotateRooms(state.list, i, subj.length));
+    const first = roomT[0];
+    const parts = names.slice(1).map((n, k) => {
+      const to = lists[k + 1].find(x => x.idx === first.idx).task;
+      return `${n}: người coi ${first.task} ở môn ${names[0]} sang ${to}, các phòng khác dời tương tự theo vòng tròn`;
+    });
+    $('hvNote').textContent =
+      `${names[0]}: coi theo cột Nhiệm vụ. ${parts.join('. ')}.` +
+      (R < subj.length ? ' Số phòng ít hơn số môn nên có người phải coi lại phòng cũ.' : ' Không ai coi lại phòng đã coi ở môn khác.');
+    const byIdx = lists.slice(1).map(l => new Map(l.map(x => [x.idx, x.task])));
+    $('pcTable')
+      .querySelectorAll('select[data-idx]')
+      .forEach(sel => {
+        const idx = +sel.dataset.idx;
+        const t = state.list.find(x => x.idx === idx);
+        if (!t || !/^P\.\d+$/.test(t.task)) return;
+        const sm = document.createElement('small');
+        sm.className = 'hv';
+        sm.textContent = names.slice(1).map((n, k) => `${n}: ${byIdx[k].get(idx)}`).join(' · ');
+        sel.after(sm);
+      });
+  }
+  $('hvChk').addEventListener('change', e => {
+    hvOn = e.target.checked;
+    store.set('hoanvi', hvOn);
+    renderHv();
+    renderOut();
+    toast(hvOn ? 'Đã bật đổi phòng giám thị giữa các môn.' : 'Đã tắt đổi phòng: giám thị coi cùng phòng cho mọi môn.');
+  });
 
   function renderStats() {
     const list = state.list,
@@ -979,10 +1039,11 @@
     const nHs = hsOfSession().length;
     const parts = 'Bảng 1, ' + (state.seatFile ? 'sơ đồ theo file' : 'sơ đồ chỗ ngồi') + ', Bảng 2, Bảng 3' + (nHs ? `, danh sách ${nHs} HS hòa nhập` : '');
     renderVang();
+    renderHv();
     $('outList').innerHTML = subj.length
       ? subj
           .map(
-            (s, i) => `<div class="out"><b>${esc(s.name.trim().toUpperCase())}</b><small>${esc(s.time.trim() || 'Chưa nhập giờ làm bài')}<br>${esc(parts)}${vangCount(s.name) ? esc(`, ${vangCount(s.name)} HS vắng`) : ''}</small>
+            (s, i) => `<div class="out"><b>${esc(s.name.trim().toUpperCase())}</b><small>${esc(s.time.trim() || 'Chưa nhập giờ làm bài')}<br>${esc(parts)}${i > 0 && hvActive() ? ', giám thị đổi phòng' : ''}${vangCount(s.name) ? esc(`, ${vangCount(s.name)} HS vắng`) : ''}</small>
       <button type="button" class="btn btn-primary" data-out="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Tải file Word</button></div>`,
           )
           .join('')
@@ -1055,7 +1116,13 @@
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
-  const makeBlob = (ctx, s) => docx.Packer.toBlob(BB.buildDoc(ctx, s));
+  // Môn thứ hai trở đi: nếu bật hoán vị thì giám thị coi phòng khác môn trước
+  const ctxFor = (ctx, s) => {
+    const subj = namedSubjects(),
+      i = subj.indexOf(s);
+    return hvActive() && i > 0 ? { ...ctx, list: BB.rotateRooms(ctx.list, i, subj.length) } : ctx;
+  };
+  const makeBlob = (ctx, s) => docx.Packer.toBlob(BB.buildDoc(ctxFor(ctx, s), s));
 
   function beforeExport() {
     const miss = libsReady();

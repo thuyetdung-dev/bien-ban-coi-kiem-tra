@@ -245,6 +245,10 @@ HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng là một ch�
       <div id="warn" aria-live="polite"></div>
       <div class="actions actions-left"><button class="btn btn-ghost btn-sm" id="reassign" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M20 20v-6h-6M5 15a7 7 0 0 0 12 3M19 9A7 7 0 0 0 7 6"/></svg>Phân lại từ đầu</button></div>
+      <div class="hv-box" id="hvBox" hidden>
+        <label class="hv-chk"><input type="checkbox" id="hvChk"> <span>Giám thị môn sau coi phòng khác môn trước (hoán vị phòng)</span></label>
+        <p class="help" id="hvNote"></p>
+      </div>
       <div class="table-wrap">
         <table class="pc" id="pcTable">
           <thead><tr><th scope="col">STT</th><th scope="col">Họ và tên</th><th scope="col">Tổ</th><th scope="col">Trong file</th><th scope="col">Nhiệm vụ</th><th scope="col">Người gác thay</th></tr></thead>
@@ -292,6 +296,7 @@ HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng là một ch�
       <li><b>Sơ đồ chỗ ngồi và thư ký.</b> Ở bước 3 chọn cách đánh số báo danh (hàng ngang zíc-zắc, hàng ngang cùng chiều, dãy dọc, dãy dọc zíc-zắc); hình nhỏ bên dưới cho xem trước. Ô Thư ký buổi thi là người ghi biên bản, tên in dưới chỗ ký Người ghi biên bản. Ô Thư ký hội đồng thi là người Ban Giám hiệu phân công, tên in dưới chỗ ký Thư ký hội đồng thi; để trống thì ghi người điều hành như trước. Trang nhớ hai tên này riêng cho từng buổi.</li>
       <li><b>Tự chọn người gác hành lang, văn phòng.</b> Ở bước 3 mở mục "Tự chọn người gác hành lang, văn phòng", bấm nút Hành lang hoặc Văn phòng cạnh tên giáo viên. Người còn lại trang tự xếp coi phòng.</li>
       <li><b>File sơ đồ chỗ ngồi có sẵn.</b> Nếu muốn dùng sơ đồ riêng, bấm "Dùng file sơ đồ có sẵn". File Excel: vẽ sơ đồ ở trang tính đầu tiên, mỗi ô là một chỗ ngồi ghi số báo danh, ô trống là lối đi, ô ghi chữ BẢNG là bảng. File Word (.docx): vẽ sơ đồ bằng một bảng, mỗi ô là một chỗ ngồi. Tối đa 30 hàng, 16 cột. Biên bản sẽ in đúng sơ đồ trong file thay cho sơ đồ trang tự đánh số.</li>
+      <li><b>Buổi có nhiều môn.</b> Ở bước 4, ô "Giám thị môn sau coi phòng khác môn trước" được bật sẵn. Môn đầu coi theo cột Nhiệm vụ; mỗi môn sau, mọi giám thị coi phòng dời đi cùng một số phòng theo vòng tròn (ví dụ 32 phòng, 2 môn: người coi P.1 môn Toán sang P.17 môn Hóa, người coi P.17 sang P.1), nên không ai coi lại phòng cũ. Dưới ô Nhiệm vụ có ghi sẵn phòng của các môn sau. Người gác thay coi theo phòng của người mình gác thay; hành lang, văn phòng và trực đề giữ nguyên. Bỏ dấu tích nếu muốn giữ cùng phòng.</li>
       <li><b>Học sinh vắng thi.</b> Gõ số báo danh học sinh vắng vào ô "SBD vắng" dưới phòng đó trong bảng sĩ số (bước 3). Bước 5 chỉ hiện lại danh sách vắng của từng môn để xem trước khi tải file; nút "Nhập hoặc sửa ở bảng sĩ số" đưa về chỗ nhập. Số báo danh in vào cột "SBD học sinh vắng" của Bảng 3 đúng dòng phòng đó; nếu đã nhập sĩ số ở mục "Thông tin in trên biên bản" thì cột Hiện diện tự trừ số vắng. Bấm dấu × cạnh số báo danh để xóa. Mỗi môn nhập riêng, trang nhớ theo từng buổi.</li>
       <li><b>Xem toàn màn hình.</b> Bấm nút có bốn góc vuông ở góc trên bên phải (cạnh nút sáng / tối) để trang chiếm cả màn hình, dễ nhìn bảng phân công hơn. Bấm lại nút đó hoặc phím Esc để thoát. Trên iPhone, trình duyệt không hỗ trợ nên nút này không hiện.</li>
       <li><b>Tải file Word</b> cho từng môn, hoặc tải tất cả trong một file .zip.</li>
