@@ -211,10 +211,20 @@
     e.target.value = '';
     if (f) loadHs(f);
   });
+  // Đã nạp file: hiện thẻ file giống file phân công; chưa nạp: hiện nút chọn file
+  function showHsBox(f) {
+    const on = !!f;
+    $('hsBox').hidden = !on;
+    document.querySelector('.hs-row').hidden = on;
+    if (on) $('hsName').textContent = f.name;
+  }
+  $('hsAgain').addEventListener('click', () => $('hsFile').click());
   $('hsClear').addEventListener('click', () => {
     state.hshn = null;
     $('hsMsg').innerHTML = '';
-    $('hsClear').hidden = true;
+    showHsBox(null);
+    toast('Đã bỏ file học sinh hòa nhập.');
+    $('hsFile').focus();
     if (state.list) renderOut();
   });
 
@@ -236,11 +246,12 @@
         .sort((a, b) => a - b)
         .map(k => `khối ${esc(k)}: ${by[k]} em`)
         .join(' · ');
-      msg.innerHTML = alertHtml('ok', `Đã đọc ${state.hshn.length} học sinh hòa nhập`, `<p>${esc(f.name)} – ${parts}</p>`);
-      $('hsClear').hidden = false;
+      msg.innerHTML = '';
+      showHsBox(f);
+      $('hsStats').innerHTML = `${state.hshn.length} học sinh hòa nhập` + (parts ? ` · ${parts}` : '');
     } catch (err) {
       state.hshn = null;
-      $('hsClear').hidden = true;
+      showHsBox(null);
       msg.innerHTML = errorHtml(err, 'Không đọc được danh sách học sinh hòa nhập.');
     }
     if (state.list) renderOut();

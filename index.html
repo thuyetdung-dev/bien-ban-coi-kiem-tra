@@ -105,8 +105,20 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-7-7h14"/></svg>Chọn file học sinh hòa nhập
         </label>
         <input type="file" id="hsFile" class="visually-hidden" accept=".xlsx,.xls,.xlsm">
-        <button type="button" class="btn btn-ghost btn-sm" id="hsClear" hidden>Bỏ file này</button>
         <a class="small" href="mau/HSHN_mau.xlsx" download>Tải file mẫu</a>
+      </div>
+      <div class="filebox" id="hsBox" hidden>
+        <div class="filebox-main">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5V4Zm9 0v5h5M8 13l3 3 5-6"/></svg>
+          <div>
+            <b id="hsName"></b>
+            <span id="hsStats"></span>
+          </div>
+        </div>
+        <div class="filebox-btns">
+          <button type="button" class="btn btn-ghost btn-sm" id="hsAgain">Chọn file khác</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="hsClear">Bỏ file này</button>
+        </div>
       </div>
       <div id="hsMsg" aria-live="polite"></div>
     </div>
@@ -187,7 +199,7 @@
         <div class="pin-list" id="pinList"></div>
       </details>
       <details class="more" id="infoBox">
-        <summary><span class="sum-text">Thông tin in trên biên bản <small>Kỳ kiểm tra, tên trường, vị trí giám sát hành lang, sĩ số các phòng. Bấm để xem hoặc sửa; thường chỉ cần kiểm tra một lần.</small></span></summary>
+        <summary><span class="sum-text">Thông tin in trên biên bản <small>Kỳ kiểm tra, tên trường, vị trí giám sát hành lang, sĩ số các phòng, nhập số báo danh học sinh vắng. Bấm để xem hoặc sửa; thường chỉ cần kiểm tra một lần.</small></span></summary>
         <div class="grid-2">
           <div class="field"><label for="ky">Kỳ kiểm tra</label><input id="ky" autocomplete="off" aria-describedby="kyHelp" placeholder="Ví dụ: Cuối học kỳ I – Năm học 2026 – 2027"><p class="help" id="kyHelp">In thành dòng "KIỂM TRA …" ngay dưới tên mỗi biên bản. Trang tự lấy từ tiêu đề file phân công; thầy cô chỉ sửa nếu chưa đúng.</p></div>
           <div class="field"><label for="school">Tên trường</label><input id="school" value="Trường THPT Phan Đăng Lưu" autocomplete="organization" aria-describedby="schoolHelp"><p class="help" id="schoolHelp">In ở góc trên bên trái mỗi trang biên bản, dưới dòng Sở Giáo dục và Đào tạo. Trang nhớ tên này cho lần sau.</p></div>
@@ -197,7 +209,7 @@ HL C – Lầu 3
 HL B – Lầu 1
 HL B – Lầu 2
 HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng là một chỗ giáo viên đứng giám sát hành lang, ví dụ "HL C – Lầu 1". Trang xếp người gác hành lang vào các chỗ này theo thứ tự từ trên xuống, ghi ở cột Nhiệm vụ của Bảng 1. Trang nhớ danh sách này cho lần sau.</p></div>
-          <div class="field siso-field" role="group" aria-labelledby="sisoLbl"><span class="field-label" id="sisoLbl">Sĩ số các phòng <span class="tag">Không bắt buộc</span></span>
+          <div class="field siso-field" role="group" aria-labelledby="sisoLbl"><span class="field-label" id="sisoLbl">Sĩ số các phòng và số báo danh học sinh vắng <span class="tag">Không bắt buộc</span></span>
             <p class="help" id="sisoHelp">Mỗi ô là một phòng thi (P.1, P.2…, theo số phòng thi ở trên). Số trong ô in vào cột Sĩ số của Bảng 3 (biên bản thu bài), đúng dòng phòng đó. Ô bỏ trống thì cột Sĩ số in để trống, thầy cô ghi tay. Ô nhỏ "SBD vắng" ngay dưới là số báo danh học sinh vắng của phòng đó (nhiều số thì cách nhau bằng dấu phẩy); trang tự tính số có mặt = sĩ số trừ số vắng. Ô này dùng chung với mục "Học sinh vắng thi" ở bước 5, sửa ở chỗ nào thì chỗ kia cũng đổi theo. Trang nhớ sĩ số cho từng buổi; buổi mới cùng khối tự lấy sĩ số đã nhập gần nhất.</p>
             <div class="siso-tools">
               <label class="btn btn-ghost btn-sm" for="rosterFile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m-4 4 4-4 4 4M5 15v4h14v-4"/></svg>Lấy từ danh sách thí sinh</label>
@@ -279,7 +291,7 @@ HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng là một ch�
     <ol class="howto">
       <li><b>Tải file phân công.</b> File Excel có cột STT, Họ và tên giáo viên, Bộ môn; hàng ngày kiểm tra, hàng Sáng / Chiều; ô ghi <b>ĐH-GS</b> là người điều hành buổi đó, ô <b>X</b> là người coi kiểm tra. Hàng cuối ghi khối (K10, K11, K12) dưới từng buổi.</li>
       <li><b>Chọn buổi.</b> Chọn tên mình ở ô Giáo viên điều hành, hoặc chọn ngày, rồi bấm vào buổi cần làm.</li>
-      <li><b>Nhập môn thi và giờ làm bài.</b> Kiểm tra lại số phòng, số chỗ ngồi. Mục "Thông tin in trên biên bản" có kỳ kiểm tra, tên trường, vị trí giám sát hành lang và sĩ số các phòng; mỗi ô có ghi rõ thông tin đó in ở đâu trong biên bản.</li>
+      <li><b>Nhập môn thi và giờ làm bài.</b> Kiểm tra lại số phòng, số chỗ ngồi. Mục "Thông tin in trên biên bản" có kỳ kiểm tra, tên trường, vị trí giám sát hành lang, sĩ số các phòng và số báo danh học sinh vắng; mỗi ô có ghi rõ thông tin đó in ở đâu trong biên bản.</li>
       <li><b>Sĩ số các phòng.</b> Trong mục "Thông tin in trên biên bản", mỗi phòng có một ô riêng ghi P.1, P.2… Cách nhanh nhất: bấm "Lấy từ danh sách thí sinh" và chọn file Excel danh sách thí sinh (mỗi dòng một học sinh, có cột Phòng thi và cột SBD hoặc Họ và tên; hoặc mỗi phòng một trang tính), trang tự đếm sĩ số từng phòng. Phòng nào cũng bằng nhau thì gõ số vào ô "Phòng nào cũng" rồi bấm "Điền cho tất cả", sau đó sửa riêng phòng nào khác. Gõ tay thì bấm Enter để sang phòng sau. Học sinh vắng thì gõ số báo danh vào ô "SBD vắng" dưới phòng đó; trên ô hiện số có mặt. Có nhiều môn thì chọn môn ở ô "Học sinh vắng của môn" trước khi gõ.</li>
       <li><b>Bấm Phân công tự động.</b> Người ĐH-GS làm điều hành, nhóm điều hành có X làm trực đề, giáo viên bộ môn GDTC, GDQP, Tin ưu tiên giám sát hành lang, còn lại coi phòng theo thứ tự trong file. Muốn đổi thì chọn lại ở cột Nhiệm vụ.</li>
       <li><b>Có người gác thay.</b> Ở dòng của giáo viên nhờ gác, gõ hoặc chọn tên người gác thay ở cột Người gác thay (người cùng tổ, tổ khác, hoặc người không có trong file đều được). Cột Tổ tự đổi sang môn của người gác thay (người không có trong file thì gõ môn vào ô ở cột Tổ). Biên bản sẽ ghi tên và môn của người gác thay, dòng dưới ghi "(thay …)", và người gác thay ký ở Bảng 2, Bảng 3. Muốn bỏ thì xóa tên trong ô.</li>
