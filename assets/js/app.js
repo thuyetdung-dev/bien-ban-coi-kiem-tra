@@ -1,0 +1,592 @@
+/*
+ * Biên bản coi kiểm tra – phần giao diện
+ * ---------------------------------------
+ * Điều khiển 5 bước trên trang: tải file → chọn buổi → nhập môn → phân công → xuất Word.
+ * Mọi việc đọc file, phân công, dựng biên bản nằm ở core.js (đối tượng BB).
+ */
+(function () {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const esc = s =>
+    String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const clampInt = (v, min, max, def) => {
+    const n = parseInt(v, 10);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
+  };
+  const MAX_FILE_MB = 20;
+  const ICON_WARN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4m0 4h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>';
+  const ICON_OK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+
+  /* ---------- Lưu cài đặt trên trình duyệt (giữ khóa cũ "bbct_" để không mất dữ liệu đã nhớ) ---------- */
+  const store = {
+    get(k, d) {
+      try {
+        const v = localStorage.getItem('bbct_' + k);
+        return v == null ? d : JSON.parse(v);
+      } catch (e) {
+        return d;
+      }
+    },
+    set(k, v) {
+      try {
+        localStorage.setItem('bbct_' + k, JSON.stringify(v));
+      } catch (e) {}
+    },
+    clear() {
+      try {
+        Object.keys(localStorage)
+          .filter(k => k.startsWith('bbct_'))
+          .forEach(k => localStorage.removeItem(k));
+      } catch (e) {}
+    },
+  };
+
+  /* ---------- Trạng thái ---------- */
+  const state = {
+    data: null, // kết quả đọc file PCCT
+    ses: null, // buổi đang chọn
+    list: null, // danh sách phân công của buổi
+    subjects: [], // [{ name, time }]
+    hshn: null, // danh sách học sinh hòa nhập
+  };
+
+  /* ---------- Tiện ích hiển thị ---------- */
+  function alertHtml(kind, title, body) {
+    const icon = kind === 'ok' ? ICON_OK : ICON_WARN;
+    return `<div class="alert alert-${kind}" role="${kind === 'err' ? 'alert' : 'status'}">${icon}<div><b>${esc(title)}</b>${body || ''}</div></div>`;
+  }
+  function errorHtml(err, fallback) {
+    const isUser = err && err.name === 'UserError';
+    const title = isUser ? err.message : fallback;
+    const hint = isUser ? err.hint : 'Thầy cô thử lại, hoặc mở file bằng Excel rồi lưu thành .xlsx và tải lên lại.';
+    if (!isUser && err) console.error(err);
+    return alertHtml('err', title, hint ? `<p>${esc(hint)}</p>` : '');
+  }
+  function toast(msg, kind) {
+    const el = document.createElement('div');
+    el.className = 'toast' + (kind === 'err' ? ' err' : '');
+    el.textContent = msg;
+    $('toasts').appendChild(el);
+    setTimeout(() => el.remove(), 4500);
+  }
+  function setBusy(btn, busy, label) {
+    if (busy) {
+      btn.dataset.label = btn.innerHTML;
+      btn.classList.add('busy');
+      btn.disabled = true;
+      btn.textContent = label || 'Đang tạo…';
+    } else {
+      btn.classList.remove('busy');
+      btn.disabled = false;
+      if (btn.dataset.label) btn.innerHTML = btn.dataset.label;
+    }
+  }
+  const readFile = f => f.arrayBuffer().then(b => new Uint8Array(b));
+  function checkExcelFile(f) {
+    if (!/\.(xlsx|xlsm|xls)$/i.test(f.name))
+      throw new BB.UserError(
+        `"${f.name}" không phải file Excel.`,
+        /\.(docx?|pdf)$/i.test(f.name)
+          ? 'Trang cần file Excel (.xlsx). Nếu trường gửi file Word hoặc PDF, thầy cô xin file Excel gốc.'
+          : 'Thầy cô chọn file có đuôi .xlsx hoặc .xls.',
+      );
+    if (f.size > MAX_FILE_MB * 1024 * 1024)
+      throw new BB.UserError(`File quá lớn (${(f.size / 1048576).toFixed(1)} MB).`, `File phân công thường dưới ${MAX_FILE_MB} MB. Thầy cô kiểm tra lại có chọn đúng file không.`);
+    if (f.size === 0) throw new BB.UserError('File trống, không có dữ liệu.', 'Thầy cô kiểm tra lại file.');
+  }
+
+  /* ---------- Các bước ---------- */
+  function step(n) {
+    document.querySelectorAll('#stepper li').forEach((li, i) => {
+      li.classList.toggle('on', i < n);
+      li.classList.toggle('done', i < n - 1);
+    });
+    for (let i = 2; i <= 5; i++) $('s' + i).classList.toggle('locked', i > n);
+  }
+  const scrollTo = id => requestAnimationFrame(() => $(id).scrollIntoView({ behavior: 'smooth', block: 'start' }));
+
+  /* ---------- Thư viện ---------- */
+  function libsReady() {
+    const miss = [];
+    if (typeof XLSX === 'undefined') miss.push('đọc Excel');
+    if (typeof docx === 'undefined') miss.push('tạo Word');
+    if (typeof JSZip === 'undefined') miss.push('nén .zip');
+    if (typeof BB === 'undefined') miss.push('lõi biên bản');
+    return miss;
+  }
+
+  /* =========================================================
+     Bước 1 – file phân công
+     ========================================================= */
+  const drop = $('drop');
+  drop.addEventListener('click', () => $('file').click());
+  drop.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      $('file').click();
+    }
+  });
+  ['dragenter', 'dragover'].forEach(ev =>
+    drop.addEventListener(ev, e => {
+      e.preventDefault();
+      drop.classList.add('over');
+    }),
+  );
+  ['dragleave', 'dragend'].forEach(ev => drop.addEventListener(ev, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', e => {
+    e.preventDefault();
+    drop.classList.remove('over');
+    const f = e.dataTransfer && e.dataTransfer.files[0];
+    if (f) loadPcct(f);
+  });
+  // Chặn trình duyệt mở file khi thả nhầm ra ngoài ô.
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', e => e.preventDefault());
+
+  $('file').addEventListener('change', e => {
+    const f = e.target.files[0];
+    e.target.value = ''; // để chọn lại cùng một file (sau khi sửa) vẫn nhận
+    if (f) loadPcct(f);
+  });
+  $('fileAgain').addEventListener('click', () => $('file').click());
+
+  async function loadPcct(f) {
+    const msg = $('fileMsg');
+    msg.innerHTML = '';
+    const miss = libsReady();
+    if (miss.length) {
+      msg.innerHTML = alertHtml('err', 'Trang chưa tải xong.', '<p>Thầy cô đợi vài giây rồi chọn lại file. Nếu vẫn lỗi, tải lại trang (F5).</p>');
+      return;
+    }
+    drop.classList.add('busy');
+    try {
+      checkExcelFile(f);
+      const data = BB.parse(await readFile(f));
+      state.data = data;
+      state.ses = null;
+      state.list = null;
+      showFileInfo(f, data);
+      fillFilters(data);
+      renderSessions();
+      if (!state.ses) step(2);
+      if (window.matchMedia('(max-width: 820px)').matches || !state.ses) scrollTo('s2');
+    } catch (err) {
+      msg.innerHTML = errorHtml(err, 'Không đọc được file phân công.');
+      if (!state.data) step(1);
+    } finally {
+      drop.classList.remove('busy');
+    }
+  }
+
+  function showFileInfo(f, data) {
+    $('drop').hidden = true;
+    $('fileBox').hidden = false;
+    $('fileName').textContent = f.name;
+    const nDh = new Set(data.sessions.flatMap(s => s.dh)).size;
+    $('fileStats').textContent = `${data.teachers.length} giáo viên · ${data.sessions.length} buổi kiểm tra · ${nDh} người điều hành`;
+    $('ky').value = data.ky;
+    $('groupBox').hidden = !data.group.length;
+    $('groupCount').textContent = data.group.length;
+    $('groupList').textContent = data.group.join(', ');
+    const notes = [];
+    if (!data.group.length) notes.push('Không thấy ô "ĐH-GS" nào trong file, nên trang chưa biết ai điều hành và trực đề. Thầy cô vẫn chọn buổi theo ngày được, rồi chỉnh nhiệm vụ ở bước 4.');
+    const noDate = data.sessions.filter(s => !s.date).length;
+    if (noDate) notes.push(`Có ${noDate} buổi không đọc được ngày. Thầy cô kiểm tra hàng ngày kiểm tra trong file (ví dụ 21/12/2026).`);
+    const noKhoi = data.sessions.filter(s => !s.khoi).length;
+    if (noKhoi) notes.push(`Có ${noKhoi} buổi chưa ghi khối (hàng K10, K11, K12 cuối bảng), nên biên bản sẽ không ghi khối và không lọc được học sinh hòa nhập.`);
+    $('fileMsg').innerHTML = notes.length ? alertHtml('warn', 'Đã đọc file, có vài điểm cần xem lại', `<ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`) : '';
+  }
+
+  /* ---------- Danh sách học sinh hòa nhập ---------- */
+  $('hsFile').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (f) loadHs(f);
+  });
+  $('hsClear').addEventListener('click', () => {
+    state.hshn = null;
+    $('hsMsg').innerHTML = '';
+    $('hsClear').hidden = true;
+    if (state.list) renderOut();
+  });
+
+  async function loadHs(f) {
+    const msg = $('hsMsg');
+    if (libsReady().length) {
+      msg.innerHTML = alertHtml('err', 'Trang chưa tải xong.', '<p>Thầy cô đợi vài giây rồi chọn lại file.</p>');
+      return;
+    }
+    try {
+      checkExcelFile(f);
+      state.hshn = BB.parseHSHN(await readFile(f));
+      const by = {};
+      state.hshn.forEach(x => {
+        const k = khoiOf(x);
+        by[k] = (by[k] || 0) + 1;
+      });
+      const parts = Object.keys(by)
+        .sort((a, b) => a - b)
+        .map(k => `khối ${esc(k)}: ${by[k]} em`)
+        .join(' · ');
+      msg.innerHTML = alertHtml('ok', `Đã đọc ${state.hshn.length} học sinh hòa nhập`, `<p>${esc(f.name)} – ${parts}</p>`);
+      $('hsClear').hidden = false;
+    } catch (err) {
+      state.hshn = null;
+      $('hsClear').hidden = true;
+      msg.innerHTML = errorHtml(err, 'Không đọc được danh sách học sinh hòa nhập.');
+    }
+    if (state.list) renderOut();
+  }
+  const khoiOf = x => (String(x.lop).match(/^\d{1,2}/) || [''])[0];
+  const hsOfSession = () => (state.hshn && state.ses && state.ses.khoi ? state.hshn.filter(x => khoiOf(x) === String(state.ses.khoi)) : []);
+
+  /* =========================================================
+     Bước 2 – chọn buổi
+     ========================================================= */
+  const lastName = n => n.split(' ').pop();
+  function fillFilters(data) {
+    const dhs = [...new Set(data.sessions.flatMap(s => s.dh))].sort((a, b) => lastName(a).localeCompare(lastName(b), 'vi') || a.localeCompare(b, 'vi'));
+    $('dhSel').innerHTML = '<option value="">Tất cả</option>' + dhs.map(n => `<option>${esc(n)}</option>`).join('');
+    const days = [...new Set(data.sessions.map(s => (s.date ? BB.fmtShort(s.date) : '')))].filter(Boolean);
+    $('dateSel').innerHTML = '<option value="">Tất cả các ngày</option>' + days.map(d => `<option>${esc(d)}</option>`).join('');
+    const saved = store.get('dh', '');
+    $('dhSel').value = saved && dhs.includes(saved) ? saved : '';
+  }
+
+  function renderSessions() {
+    const dh = $('dhSel').value,
+      d = $('dateSel').value;
+    const arr = state.data.sessions.filter(s => (!dh || s.dh.includes(dh)) && (!d || (s.date && BB.fmtShort(s.date) === d)));
+    $('sesList').innerHTML = arr.length
+      ? arr
+          .map(
+            s => `<button type="button" class="ses" role="listitem" data-id="${s.id}" aria-pressed="${!!(state.ses && state.ses.id === s.id)}">
+      <span class="d">${esc(s.thu || (s.date ? BB.DAYS[s.date.getDay()] : ''))}${s.date ? ', ' + esc(BB.fmtShort(s.date)) : ''}</span>
+      <span class="m">Buổi ${esc(s.buoi.toLowerCase())}${s.khoi ? ' · <span class="k">Khối ' + esc(s.khoi) + '</span>' : ''} · ${s.list.length} giáo viên</span>
+      <span class="dh">Điều hành: ${esc(s.dh.join(', ') || 'chưa ghi')}</span></button>`,
+          )
+          .join('')
+      : '<p class="empty">Không có buổi nào khớp. Thầy cô chọn "Tất cả" ở một trong hai ô trên.</p>';
+    if (arr.length === 1 && (!state.ses || state.ses.id !== arr[0].id)) pick(arr[0].id);
+  }
+  $('dhSel').addEventListener('change', () => {
+    store.set('dh', $('dhSel').value);
+    renderSessions();
+  });
+  $('dateSel').addEventListener('change', renderSessions);
+  $('sesList').addEventListener('click', e => {
+    const b = e.target.closest('button[data-id]');
+    if (b) pick(+b.dataset.id, true);
+  });
+
+  const subjKeyOf = ses => 'subj_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
+  function pick(id, byUser) {
+    state.ses = state.data.sessions.find(s => s.id === id);
+    if (!state.ses) return;
+    document.querySelectorAll('#sesList .ses').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.id === id)));
+    const saved = store.get(subjKeyOf(state.ses), null);
+    state.subjects = Array.isArray(saved) && saved.length ? saved : state.subjects.length ? state.subjects.map(s => ({ ...s })) : [{ name: '', time: '' }, { name: '', time: '' }];
+    renderSubjects();
+    state.list = null;
+    $('s3Err').hidden = true;
+    step(3);
+    if (byUser) scrollTo('s3');
+  }
+
+  /* =========================================================
+     Bước 3 – môn thi
+     ========================================================= */
+  function renderSubjects() {
+    const one = state.subjects.length <= 1;
+    $('subjects').innerHTML = state.subjects
+      .map(
+        (s, i) => `<div class="subj">
+      <input aria-label="Môn thi ${i + 1}" data-i="${i}" data-k="name" value="${esc(s.name)}" placeholder="Ví dụ: Toán" autocomplete="off">
+      <input aria-label="Giờ làm bài môn ${i + 1}" data-i="${i}" data-k="time" value="${esc(s.time)}" placeholder="Ví dụ: 7 giờ 30 – 9 giờ 00" autocomplete="off">
+      <button type="button" class="btn btn-ghost del" data-del="${i}" aria-label="Xóa môn ${i + 1}" title="Xóa môn này"${one ? ' disabled' : ''}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`,
+      )
+      .join('');
+  }
+  const saveSubjects = () => state.ses && store.set(subjKeyOf(state.ses), state.subjects);
+  const namedSubjects = () => state.subjects.filter(s => s.name.trim());
+
+  $('subjects').addEventListener('input', e => {
+    const t = e.target;
+    if (!t.dataset.k) return;
+    state.subjects[+t.dataset.i][t.dataset.k] = t.value;
+    saveSubjects();
+    if (t.value.trim()) $('s3Err').hidden = true;
+    if (state.list) renderOut();
+  });
+  $('subjects').addEventListener('click', e => {
+    const b = e.target.closest('[data-del]');
+    if (!b || state.subjects.length <= 1) return;
+    state.subjects.splice(+b.dataset.del, 1);
+    renderSubjects();
+    saveSubjects();
+    if (state.list) renderOut();
+  });
+  $('addSubj').addEventListener('click', () => {
+    state.subjects.push({ name: '', time: '' });
+    renderSubjects();
+    saveSubjects();
+    const inputs = $('subjects').querySelectorAll('input[data-k="name"]');
+    inputs[inputs.length - 1].focus();
+  });
+
+  const hallways = () =>
+    $('hall')
+      .value.split('\n')
+      .map(s => s.trim())
+      .filter(Boolean);
+  const nRooms = () => clampInt($('rooms').value, 1, 80, 31);
+  const nSeats = () => clampInt($('seats').value, 4, 48, 24);
+
+  function doAssign() {
+    const subj = namedSubjects();
+    if (!subj.length) {
+      const box = $('s3Err');
+      box.innerHTML = `${ICON_WARN}<div><b>Thầy cô nhập ít nhất một môn thi.</b><p>Ví dụ: Toán, giờ làm bài 7 giờ 30 – 9 giờ 00.</p></div>`;
+      box.hidden = false;
+      $('subjects').querySelector('input').focus();
+      return;
+    }
+    $('s3Err').hidden = true;
+    state.list = BB.autoAssign(state.ses, { subjects: subj, extraTrucDe: 0, rooms: nRooms(), hallways: hallways() });
+    renderTable();
+    renderOut();
+    step(5);
+    scrollTo('s4');
+  }
+  $('assignBtn').addEventListener('click', doAssign);
+  $('reassign').addEventListener('click', () => {
+    doAssign();
+    toast('Đã phân công lại từ đầu.');
+  });
+
+  /* =========================================================
+     Bước 4 – bảng phân công
+     ========================================================= */
+  function taskOptions() {
+    const o = ['ĐH-GS', ...namedSubjects().map(s => 'Trực đề ' + BB.subjKey(s.name)), 'Trực đề'];
+    for (let i = 1; i <= nRooms(); i++) o.push('P.' + i);
+    return [...new Set([...o, ...hallways(), 'Văn phòng', 'Dự phòng', 'Coi phòng HSHN'])];
+  }
+  const GROUPS = ['Điều hành – trực đề', 'Coi kiểm tra tại phòng', 'Hành lang – văn phòng – khác'];
+
+  function renderTable() {
+    const opts = taskOptions();
+    const rows = BB.ordered(state.list);
+    const count = {};
+    state.list.forEach(t => (count[t.task] = (count[t.task] || 0) + 1));
+    let lastG = -1,
+      html = '';
+    rows.forEach((t, i) => {
+      const g = BB.groupOf(t.task);
+      if (g !== lastG) {
+        html += `<tr class="g"><td colspan="5">${GROUPS[g]}</td></tr>`;
+        lastG = g;
+      }
+      const o = opts.includes(t.task) ? opts : [t.task, ...opts];
+      const bad = !t.task || (/^P\.\d+$/.test(t.task) && count[t.task] > 1) || (/^P\.(\d+)$/.test(t.task) && +t.task.slice(2) > nRooms());
+      html += `<tr${bad ? ' class="bad"' : ''}><td>${i + 1}</td><td class="n">${esc(t.name)}</td><td data-l="Tổ">${esc(t.to)}</td><td class="v" data-l="Trong file">${esc(t.v)}</td>
+        <td class="task"><select data-idx="${t.idx}" aria-label="Nhiệm vụ của ${esc(t.name)}">${o.map(x => `<option${x === t.task ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></td></tr>`;
+    });
+    $('pcTable').tBodies[0].innerHTML = html;
+    renderStats();
+  }
+
+  function renderStats() {
+    const list = state.list,
+      rooms = nRooms();
+    const by = g => list.filter(t => BB.groupOf(t.task) === g);
+    const roomsCovered = new Set(list.map(t => t.task).filter(x => /^P\.\d+$/.test(x) && +x.slice(2) <= rooms)).size;
+    const stat = (n, label, bad) => `<div class="stat${bad ? ' bad' : ''}"><b>${n}</b><span>${label}</span></div>`;
+    $('stats').innerHTML =
+      stat(list.length, 'giáo viên trong buổi') +
+      stat(list.filter(t => /^ĐH/.test(t.task)).length, 'điều hành') +
+      stat(list.filter(t => /^Trực đề/.test(t.task)).length, 'trực đề') +
+      stat(`${roomsCovered}/${rooms}`, 'phòng có người coi', roomsCovered < rooms) +
+      stat(by(2).length, 'hành lang, văn phòng, khác');
+    const w = BB.validate(list, rooms);
+    // phòng vượt quá số phòng hiện tại (khi giảm số phòng sau khi phân công)
+    list.forEach(t => {
+      const m = /^P\.(\d+)$/.exec(t.task);
+      if (m && +m[1] > rooms) w.push(`${t.name} đang coi ${t.task}, vượt quá số phòng (${rooms}).`);
+    });
+    $('warn').innerHTML = w.length
+      ? alertHtml('warn', 'Phân công còn chỗ cần sửa', `<ul>${w.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>Sửa ở cột Nhiệm vụ, hoặc bấm "Phân lại từ đầu".</p>`)
+      : alertHtml('ok', `Đủ ${rooms} phòng, mỗi phòng một giáo viên.`, `<p>${list.length} giáo viên đều đã có nhiệm vụ.</p>`);
+    return w;
+  }
+
+  $('pcTable').addEventListener('change', e => {
+    const s = e.target.closest('select[data-idx]');
+    if (!s) return;
+    const t = state.list.find(x => x.idx === +s.dataset.idx);
+    if (t) t.task = s.value;
+    renderTable();
+    const again = $('pcTable').querySelector(`select[data-idx="${s.dataset.idx}"]`);
+    if (again) again.focus();
+  });
+
+  /* ---------- Ô số, cài đặt ---------- */
+  function restoreSettings() {
+    $('school').value = store.get('school', $('school').value);
+    $('hall').value = store.get('hall', $('hall').value);
+    $('rooms').value = clampInt(store.get('rooms', 31), 1, 80, 31);
+    $('seats').value = clampInt(store.get('seats', 24), 4, 48, 24);
+  }
+  ['school', 'hall'].forEach(id => $(id).addEventListener('change', () => store.set(id, $(id).value)));
+  [
+    ['rooms', nRooms],
+    ['seats', nSeats],
+  ].forEach(([id, get]) =>
+    $(id).addEventListener('change', () => {
+      const v = get();
+      $(id).value = v;
+      store.set(id, String(v));
+    }),
+  );
+  ['rooms', 'hall'].forEach(id =>
+    $(id).addEventListener('change', () => {
+      if (state.list) renderTable();
+    }),
+  );
+
+  /* =========================================================
+     Bước 5 – xuất biên bản
+     ========================================================= */
+  function siSo() {
+    const raw = $('siso').value.match(/\d+/g) || [];
+    const out = {};
+    if (raw.length === 1) for (let i = 1; i <= nRooms(); i++) out[i] = raw[0];
+    else raw.forEach((v, i) => (out[i + 1] = v));
+    return out;
+  }
+  function buildCtx() {
+    const s = state.ses;
+    return {
+      school: $('school').value.trim() || 'Trường THPT',
+      ky: $('ky').value.trim(),
+      buoi: s.buoi,
+      thu: s.thu || (s.date ? BB.DAYS[s.date.getDay()] : ''),
+      dateShort: s.date ? BB.fmtShort(s.date) : '',
+      dateLong: s.date ? BB.fmtLong(s.date) : '',
+      khoi: s.khoi,
+      dh: s.dh[0] || '',
+      list: state.list,
+      rooms: nRooms(),
+      seats: nSeats(),
+      siSo: siSo(),
+      hshn: hsOfSession(),
+    };
+  }
+
+  function renderOut() {
+    const subj = namedSubjects();
+    const nHs = hsOfSession().length;
+    const parts = 'Bảng 1, sơ đồ chỗ ngồi, Bảng 2, Bảng 3' + (nHs ? `, danh sách ${nHs} HS hòa nhập` : '');
+    $('outList').innerHTML = subj.length
+      ? subj
+          .map(
+            (s, i) => `<div class="out"><b>${esc(s.name.trim().toUpperCase())}</b><small>${esc(s.time.trim() || 'Chưa nhập giờ làm bài')}<br>${esc(parts)}</small>
+      <button type="button" class="btn btn-primary" data-out="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Tải file Word</button></div>`,
+          )
+          .join('')
+      : '<p class="empty">Chưa có môn thi. Thầy cô nhập môn ở bước 3.</p>';
+    $('zipBtn').disabled = subj.length < 2;
+    $('zipBtn').title = subj.length < 2 ? 'Cần ít nhất 2 môn để tải chung một file .zip' : '';
+  }
+
+  function download(filename, blob) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+  const makeBlob = (ctx, s) => docx.Packer.toBlob(BB.buildDoc(ctx, s));
+
+  function beforeExport() {
+    const miss = libsReady();
+    if (miss.length) {
+      toast('Trang chưa tải xong thư viện ' + miss.join(', ') + '. Thầy cô tải lại trang (F5).', 'err');
+      return false;
+    }
+    const w = renderStats();
+    if (w.length) toast('Lưu ý: phân công còn chỗ chưa ổn (xem bước 4). File vẫn được tạo.');
+    return true;
+  }
+  function exportDone(text) {
+    $('dlMsg').innerHTML = alertHtml('ok', text, '<p>File nằm trong thư mục Tải về (Downloads) của máy. Nếu không thấy, thầy cô kiểm tra trình duyệt có chặn tải file không.</p>');
+  }
+  function exportFail(err) {
+    console.error(err);
+    $('dlMsg').innerHTML = alertHtml('err', 'Chưa tạo được file Word.', '<p>Thầy cô thử lại. Nếu vẫn lỗi, tải lại trang (F5) rồi làm lại từ bước 1.</p>');
+  }
+
+  $('outList').addEventListener('click', async e => {
+    const b = e.target.closest('[data-out]');
+    if (!b || !beforeExport()) return;
+    const s = namedSubjects()[+b.dataset.out];
+    if (!s) return;
+    setBusy(b, true);
+    try {
+      const ctx = buildCtx();
+      const name = BB.fileName(ctx, s);
+      download(name, await makeBlob(ctx, s));
+      exportDone('Đã tạo file ' + name);
+    } catch (err) {
+      exportFail(err);
+    } finally {
+      setBusy(b, false);
+    }
+  });
+
+  $('zipBtn').addEventListener('click', async () => {
+    const b = $('zipBtn');
+    if (!beforeExport()) return;
+    setBusy(b, true, 'Đang nén…');
+    try {
+      const ctx = buildCtx();
+      const z = new JSZip();
+      for (const s of namedSubjects()) z.file(BB.fileName(ctx, s), await makeBlob(ctx, s));
+      const name = BB.zipName(ctx);
+      download(name, await z.generateAsync({ type: 'blob' }));
+      exportDone(`Đã tạo file ${name} (${namedSubjects().length} môn)`);
+    } catch (err) {
+      exportFail(err);
+    } finally {
+      setBusy(b, false);
+    }
+  });
+
+  /* ---------- Giao diện sáng / tối, xóa dữ liệu đã nhớ ---------- */
+  $('themeBtn').addEventListener('click', () => {
+    const root = document.documentElement;
+    const dark = root.dataset.theme ? root.dataset.theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.theme = dark ? 'light' : 'dark';
+    store.set('theme', root.dataset.theme);
+  });
+  $('resetBtn').addEventListener('click', () => {
+    if (!confirm('Xóa tên trường, vị trí hành lang, số phòng, môn thi đã nhớ trên trình duyệt này?')) return;
+    store.clear();
+    location.reload();
+  });
+
+  /* ---------- Khởi động ---------- */
+  restoreSettings();
+  step(1);
+  const miss = libsReady();
+  if (miss.length) {
+    $('libErr').innerHTML = `${ICON_WARN}<div><b>Trang chưa tải đủ thành phần (${esc(miss.join(', '))}).</b><p>Thầy cô kiểm tra mạng rồi tải lại trang (F5).</p></div>`;
+    $('libErr').hidden = false;
+  }
+})();

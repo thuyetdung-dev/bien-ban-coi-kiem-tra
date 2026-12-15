@@ -1,0 +1,986 @@
+/*
+ * Biên bản coi kiểm tra – phần lõi
+ * ---------------------------------
+ * Đọc file phân công coi kiểm tra (PCCT), đọc danh sách học sinh hòa nhập,
+ * phân công tự động và dựng file Word biên bản.
+ * Không đụng tới giao diện; cần hai thư viện toàn cục: XLSX (SheetJS) và docx.
+ * Mọi xử lý diễn ra trên máy người dùng.
+ */
+var BB = (function () {
+  'use strict';
+
+  const norm = s =>
+    String(s == null ? '' : s)
+      .replace(/\s+/g, ' ')
+      .trim();
+  const low = s => norm(s).toLowerCase();
+  const DAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+
+  /** Lỗi có lời giải thích dễ hiểu cho giáo viên. */
+  class UserError extends Error {
+    constructor(message, hint) {
+      super(message);
+      this.name = 'UserError';
+      this.hint = hint || '';
+    }
+  }
+
+  /** Mở workbook Excel; báo lỗi dễ hiểu nếu tệp không đọc được. */
+  function readWorkbook(arrayBuffer, opts) {
+    let wb;
+    try {
+      wb = XLSX.read(arrayBuffer, Object.assign({ type: 'array' }, opts));
+    } catch (e) {
+      if (/password/i.test(String(e && e.message)))
+        throw new UserError('File Excel đang đặt mật khẩu nên trang không mở được.', 'Thầy cô mở file bằng Excel, bỏ mật khẩu rồi lưu lại và tải lên.');
+      throw new UserError('Không mở được file này.', 'File có thể bị hỏng hoặc không phải file Excel. Thầy cô mở bằng Excel, chọn Lưu thành định dạng .xlsx rồi tải lên lại.');
+    }
+    if (!wb || !wb.SheetNames || !wb.SheetNames.length) throw new UserError('File không có trang tính nào.', 'Thầy cô kiểm tra lại file Excel.');
+    return wb;
+  }
+  const sheetRows = (wb, sn) => XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null });
+
+  function toDate(v) {
+    if (v instanceof Date) return new Date(v.getFullYear(), v.getMonth(), v.getDate());
+    if (typeof v === 'number' && v > 30000 && v < 80000) {
+      const d = XLSX.SSF.parse_date_code(v);
+      return new Date(d.y, d.m - 1, d.d);
+    }
+    if (typeof v === 'string') {
+      const m = v.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
+      if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+    }
+    return null;
+  }
+
+  /* ---------- Đọc file PCCT ---------- */
+  // Mức độ "gần đúng" của từng lý do, để báo lý do sát nhất khi không sheet nào đọc được.
+  const PCCT_ERRORS = {
+    noHeader: [1, 'Không thấy bảng phân công coi kiểm tra trong file.', 'File phân công cần có hàng tiêu đề với cột "Họ và tên giáo viên" và cột "Bộ môn". Có thể thầy cô đã chọn nhầm file.'],
+    noSession: [2, 'Đã thấy cột "Họ và tên" nhưng không thấy hàng ghi buổi "Sáng" / "Chiều".', 'Ngay dưới hàng tiêu đề (trong khoảng 5 hàng) cần có hàng ghi "Sáng", "Chiều" cho từng ngày. Nếu đây là danh sách học sinh hòa nhập, thầy cô tải ở ô "Danh sách học sinh hòa nhập" phía dưới.'],
+    noTeacher: [3, 'Đã thấy các buổi Sáng / Chiều nhưng chưa có giáo viên nào được phân công.', 'Mỗi giáo viên cần có số thứ tự ở cột STT và được đánh dấu (X hoặc ĐH-GS) ở các buổi coi kiểm tra.'],
+  };
+
+  function parse(arrayBuffer) {
+    const wb = readWorkbook(arrayBuffer, { cellDates: false });
+    let best = null,
+      why = 'noHeader';
+    for (const sn of wb.SheetNames) {
+      let r;
+      try {
+        r = parseRows(sheetRows(wb, sn));
+      } catch (e) {
+        continue;
+      }
+      if (r && r.error) {
+        if (PCCT_ERRORS[r.error][0] > PCCT_ERRORS[why][0]) why = r.error;
+        continue;
+      }
+      if (r && (!best || r.teachers.length > best.teachers.length)) best = r;
+    }
+    if (!best) throw new UserError(PCCT_ERRORS[why][1], PCCT_ERRORS[why][2]);
+    return best;
+  }
+
+  function parseRows(rows) {
+    let hr = -1,
+      nameCol = -1,
+      subjCol = -1,
+      sttCol = 0;
+    for (let r = 0; r < Math.min(rows.length, 40) && hr < 0; r++) {
+      (rows[r] || []).forEach((v, c) => {
+        if (/họ\s*(và)?\s*tên/i.test(norm(v)) && nameCol < 0) {
+          hr = r;
+          nameCol = c;
+        }
+      });
+    }
+    if (hr < 0) return { error: 'noHeader' };
+    rows[hr].forEach((v, c) => {
+      if (/môn/i.test(norm(v)) && c !== nameCol && subjCol < 0) subjCol = c;
+      if (/^stt$/i.test(norm(v))) sttCol = c;
+    });
+    // hàng buổi
+    let sr = -1;
+    for (let r = hr; r < hr + 6 && r < rows.length; r++) {
+      if ((rows[r] || []).some(v => /^(sáng|chiều)$/i.test(norm(v)))) {
+        sr = r;
+        break;
+      }
+    }
+    if (sr < 0) return { error: 'noSession' };
+    const ses = [];
+    rows[sr].forEach((v, c) => {
+      if (/^(sáng|chiều)$/i.test(norm(v))) ses.push({ col: c, buoi: /^s/i.test(norm(v)) ? 'Sáng' : 'Chiều' });
+    });
+    // ngày + thứ: nhìn trái gần nhất ở các hàng giữa hr..sr
+    for (const s of ses) {
+      for (let r = hr; r < sr; r++) {
+        for (let c = s.col; c >= Math.max(0, s.col - 3); c--) {
+          const v = (rows[r] || [])[c];
+          const d = toDate(v);
+          if (d && !s.date) {
+            s.date = d;
+            break;
+          }
+          if (/^thứ|chủ nhật/i.test(norm(v)) && !s.thu) {
+            s.thu = norm(v);
+            break;
+          }
+        }
+      }
+    }
+    // dữ liệu
+    const teachers = [];
+    let r = sr + 1,
+      khoiRow = null;
+    for (; r < rows.length; r++) {
+      const row = rows[r] || [];
+      const n = norm(row[nameCol]);
+      if (!n) {
+        if (row.some(v => /^K\s*\d{1,2}$/i.test(norm(v)))) {
+          khoiRow = row;
+          break;
+        }
+        continue;
+      }
+      if (/^(tổng|cộng)/i.test(n)) continue;
+      const stt = row[sttCol];
+      if (stt == null || isNaN(+stt)) {
+        if (teachers.length) {
+          /* ghi chú cuối bảng */ break;
+        }
+        continue;
+      }
+      const mark = {};
+      for (const s of ses) {
+        const v = norm(row[s.col]);
+        if (v) mark[s.col] = v;
+      }
+      teachers.push({ name: n, to: norm(row[subjCol]), mark, dhGroup: Object.values(mark).some(v => /đh|điều hành/i.test(v)) });
+    }
+    {
+      let lastDh = -1;
+      teachers.forEach((t, i) => {
+        if (t.dhGroup) lastDh = i;
+      });
+      teachers.forEach((t, i) => {
+        t.dhGroup = i <= lastDh;
+      });
+    }
+    if (!khoiRow)
+      for (; r < rows.length; r++) {
+        const row = rows[r] || [];
+        if (row.some(v => /^K\s*\d{1,2}$/i.test(norm(v)))) {
+          khoiRow = row;
+          break;
+        }
+      }
+    for (const s of ses) {
+      const k = khoiRow ? norm(khoiRow[s.col]).match(/\d{1,2}/) : null;
+      s.khoi = k ? k[0] : '';
+      s.list = teachers.filter(t => t.mark[s.col]).map(t => ({ name: t.name, to: t.to, v: t.mark[s.col], dhGroup: t.dhGroup }));
+      s.dh = s.list.filter(t => /đh|điều hành/i.test(t.v)).map(t => t.name);
+      s.id = s.col;
+      s.label = `${s.thu || (s.date ? DAYS[s.date.getDay()] : '')}${s.date ? ' ' + fmtShort(s.date) : ''} – ${s.buoi}${s.khoi ? ' – Khối ' + s.khoi : ''}`;
+    }
+    // tiêu đề kỳ kiểm tra
+    let ky = '';
+    for (let i = 0; i < hr; i++)
+      for (const v of rows[i] || []) {
+        const m = norm(v).match(/kiểm tra\s+(.*?học kỳ\s+[IVX12]+).*?năm học\s*(\d{4})\s*[-–]\s*(\d{4})/i);
+        if (m && !ky) ky = cap(m[1]) + ' – Năm học ' + m[2] + ' – ' + m[3];
+      }
+    if (!ses.some(s => s.list.length)) return { error: 'noTeacher' };
+    return {
+      group: teachers.filter(t => t.dhGroup).map(t => t.name),
+      teachers,
+      sessions: ses.filter(s => s.list.length),
+      ky: ky || 'Cuối học kỳ I – Năm học 2026 – 2027',
+    };
+  }
+  const cap = s => {
+    s = low(s);
+    return s.charAt(0).toUpperCase() + s.slice(1).replace(/học kỳ (i+|v|\d)/i, (a, b) => 'học kỳ ' + b.toUpperCase());
+  };
+  const fmtShort = d => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  const fmtLong = d =>
+    `ngày ${String(d.getDate()).padStart(2, '0')} tháng ${String(d.getMonth() + 1).padStart(2, '0')} năm ${d.getFullYear()}`;
+
+  /* ---------- Đọc file danh sách học sinh hòa nhập ---------- */
+  function parseHSHN(arrayBuffer) {
+    const wb = readWorkbook(arrayBuffer);
+    let best = [],
+      sawName = false;
+    for (const sn of wb.SheetNames) {
+      const rows = sheetRows(wb, sn);
+      let hr = -1,
+        nameC = -1,
+        lopC = -1,
+        gvC = -1,
+        monC = -1;
+      for (let r = 0; r < Math.min(rows.length, 30); r++) {
+        (rows[r] || []).forEach((v, c) => {
+          const x = low(v);
+          if (!x || x.length > 45 || /^danh sách|^\(/.test(x)) return;
+          if (nameC < 0 && /(họ.*tên.*học sinh|học sinh hòa nhập|họ và tên hs|^họ và tên$|^họ tên$)/.test(x)) {
+            nameC = c;
+            hr = r;
+          }
+          if (lopC < 0 && /^lớp/.test(x)) lopC = c;
+          if (gvC < 0 && /giáo viên/.test(x)) gvC = c;
+          if (monC < 0 && /^môn/.test(x)) monC = c;
+        });
+      }
+      if (nameC >= 0) sawName = true;
+      if (nameC < 0 || lopC < 0) continue;
+      const out = [];
+      let cur = null;
+      for (let r = hr + 1; r < rows.length; r++) {
+        const row = rows[r] || [];
+        const n = norm(row[nameC]);
+        if (n && !/^(họ|học sinh|stt)/i.test(n)) {
+          const lop = norm(row[lopC]);
+          if (!/^\d{1,2}/.test(lop)) continue;
+          cur = { name: n, lop, gv: {} };
+          out.push(cur);
+        }
+        if (cur && gvC >= 0 && monC >= 0 && row[gvC] && row[monC]) {
+          const k = subjKey(row[monC]);
+          if (!cur.gv[k]) cur.gv[k] = norm(row[gvC]);
+        }
+      }
+      if (out.length > best.length) best = out;
+    }
+    if (!best.length)
+      throw new UserError(
+        sawName ? 'Đã thấy cột họ tên nhưng không có học sinh nào có lớp hợp lệ.' : 'Không thấy danh sách học sinh hòa nhập trong file.',
+        sawName
+          ? 'Cột "Lớp" cần ghi lớp bắt đầu bằng số khối, ví dụ 10A3, 12A11.'
+          : 'File cần có cột "Họ và tên học sinh" và cột "Lớp". Có thể thầy cô đã chọn nhầm file phân công coi kiểm tra.',
+      );
+    return best;
+  }
+
+  /* ---------- Phân công tự động ---------- */
+  const SUBJ = [
+    ['t anh', 'Anh'],
+    ['t. anh', 'Anh'],
+    ['toán', 'Toán'],
+    ['văn', 'Văn'],
+    ['ngữ văn', 'Văn'],
+    ['anh', 'Anh'],
+    ['tiếng anh', 'Anh'],
+    ['lý', 'Lý'],
+    ['vật lý', 'Lý'],
+    ['hóa', 'Hóa'],
+    ['hoá', 'Hóa'],
+    ['sinh', 'Sinh'],
+    ['sử', 'Sử'],
+    ['lịch sử', 'Sử'],
+    ['địa', 'Địa'],
+    ['tin', 'Tin'],
+    ['gdkt', 'GDKT PL'],
+    ['gdcd', 'GDKT PL'],
+    ['công nghệ', 'CN'],
+    ['cn', 'CN'],
+  ];
+  const subjKey = s => {
+    const l = low(s);
+    for (const [k, v] of SUBJ) if (l === k || l.startsWith(k + ' ') || l.startsWith(k)) return v;
+    return norm(s);
+  };
+  const SUPPORT = /gdtc|thể dục|gdqp|tin/i;
+
+  function autoAssign(session, opt) {
+    const subjects = opt.subjects.filter(s => norm(s.name));
+    const list = session.list.map((t, i) => ({ ...t, idx: i, task: '' }));
+    list.filter(t => /đh|điều hành/i.test(t.v)).forEach(t => (t.task = 'ĐH-GS'));
+    let free = list.filter(t => !t.task);
+    // trực đề: người thuộc nhóm điều hành (có ĐH-GS ở buổi khác) được đánh X ở buổi này
+    const used = new Set();
+    free
+      .filter(x => x.dhGroup)
+      .forEach(x => {
+        const k = subjKey(x.to);
+        const m = subjects.find(s => subjKey(s.name) === k && !used.has(k));
+        if (m) {
+          used.add(k);
+          x.task = 'Trực đề ' + k;
+        } else x.task = 'Trực đề';
+      });
+    free = free.filter(x => !x.task);
+    for (let i = 0; i < (opt.extraTrucDe || 0); i++) {
+      const t = free.find(x => !SUPPORT.test(x.to)) || free[0];
+      if (!t) break;
+      t.task = 'Trực đề';
+      free = free.filter(x => x !== t);
+    }
+    // hành lang & văn phòng ưu tiên GDTC, Tin, GDQP (lấy từ cuối danh sách)
+    const hl = opt.hallways.slice();
+    const nRooms = Math.min(opt.rooms, free.length);
+    let spare = free.length - nRooms; // số người dành cho HL/VP
+    const reserve = [];
+    const supp = free.filter(x => SUPPORT.test(x.to)).reverse();
+    const other = free.filter(x => !SUPPORT.test(x.to)).reverse();
+    while (reserve.length < spare) {
+      const t = supp.shift() || other.shift();
+      if (!t) break;
+      reserve.push(t);
+    }
+    reserve.sort((a, b) => a.idx - b.idx);
+    reserve.forEach((t, i) => (t.task = i < hl.length ? hl[i] : 'Văn phòng'));
+    free = free.filter(x => !x.task);
+    free.forEach((t, i) => (t.task = 'P.' + (i + 1)));
+    return list;
+  }
+
+  function validate(list, rooms) {
+    const w = [];
+    const seen = {};
+    list.forEach(t => {
+      if (/^P\.\d+$/.test(t.task)) (seen[t.task] = seen[t.task] || []).push(t.name);
+    });
+    const miss = [];
+    for (let i = 1; i <= rooms; i++) if (!seen['P.' + i]) miss.push('P.' + i);
+    if (miss.length) w.push('Chưa có giáo viên coi: ' + miss.join(', '));
+    for (const k in seen) if (seen[k].length > 1) w.push(`${k} đang có ${seen[k].length} giáo viên: ${seen[k].join(', ')}`);
+    list.forEach(t => {
+      if (!t.task) w.push(`${t.name} chưa có nhiệm vụ`);
+    });
+    return w;
+  }
+
+  function groupOf(task) {
+    if (/^ĐH|^Trực đề/i.test(task)) return 0;
+    if (/^P\.\d+$/.test(task)) return 1;
+    return 2;
+  }
+  function ordered(list) {
+    const key = t => {
+      const g = groupOf(t.task);
+      const p = /^P\.(\d+)$/.exec(t.task);
+      return [g, g === 0 ? (/^ĐH/.test(t.task) ? 0 : /^Trực đề .+/.test(t.task) ? 1 : 2) : 0, p ? +p[1] : 0, t.idx];
+    };
+    return list.slice().sort((a, b) => {
+      const x = key(a),
+        y = key(b);
+      for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] - y[i];
+      return 0;
+    });
+  }
+
+  /* ---------- Word ---------- */
+  function buildDoc(ctx, subj) {
+    const D = docx;
+    const {
+      Document,
+      Paragraph,
+      TextRun,
+      Table,
+      TableRow,
+      TableCell,
+      WidthType,
+      AlignmentType,
+      BorderStyle,
+      ShadingType,
+      VerticalAlign,
+      HeightRule,
+      PageOrientation,
+      TableLayoutType,
+      PageBreak,
+    } = D;
+    const F = 'Times New Roman',
+      NAVY = '1F3864',
+      LIGHT = 'EAF0F8',
+      GROUP = 'D6E0F0',
+      ACC = 'C00000';
+    const C = AlignmentType.CENTER,
+      LEFT = AlignmentType.LEFT;
+    const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+    const noB = { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none };
+    const thin = { style: BorderStyle.SINGLE, size: 4, color: '8EA9DB' };
+    const cb = { top: thin, bottom: thin, left: thin, right: thin };
+    const bd = { style: BorderStyle.SINGLE, size: 12, color: NAVY };
+    const t = (text, o = {}) =>
+      new TextRun({
+        text: String(text),
+        font: o.font || F,
+        size: o.size || 22,
+        bold: o.bold,
+        italics: o.italics,
+        color: o.color,
+      });
+    const P = (runs, o = {}) =>
+      new Paragraph({
+        alignment: o.al || LEFT,
+        spacing: { before: o.b || 0, after: o.a || 0 },
+        children: Array.isArray(runs) ? runs : [runs],
+      });
+    const W_L = 15638,
+      W_P = 10488;
+    const SUB = norm(subj.name).toUpperCase(),
+      TIME = norm(subj.time);
+    const dateTxt = `${ctx.buoi} – ${ctx.thu}, ${ctx.dateLong}${ctx.khoi ? ' – Khối ' + ctx.khoi : ''}`;
+    const dateShort = `${ctx.buoi} – ${ctx.thu}, ${ctx.dateShort}${ctx.khoi ? ' – Khối ' + ctx.khoi : ''}`;
+
+    function header(W, L1) {
+      return new Table({
+        width: { size: W, type: WidthType.DXA },
+        columnWidths: [L1, W - L1],
+        borders: noB,
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: L1, type: WidthType.DXA },
+                borders: noB,
+                children: [
+                  P(t('SỞ GIÁO DỤC VÀ ĐÀO TẠO TP. HỒ CHÍ MINH', { size: W < 12000 ? 19 : 21 }), { al: C }),
+                  P(t(ctx.school.toUpperCase(), { size: 24, bold: true }), { al: C }),
+                ],
+              }),
+              new TableCell({
+                width: { size: W - L1, type: WidthType.DXA },
+                borders: noB,
+                children: [
+                  P(t('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', { size: 24, bold: true }), { al: C }),
+                  P(t('Độc lập – Tự do – Hạnh phúc', { size: 24, bold: true }), { al: C }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      });
+    }
+    function titles(main) {
+      return [
+        P(t(main, { size: 30, bold: true, color: NAVY }), { al: C, b: 100 }),
+        P(t('KIỂM TRA ' + ctx.ky.toUpperCase(), { size: 22, bold: true }), { al: C, a: 80 }),
+      ];
+    }
+    function info(W, two) {
+      const h = Math.floor(W / 2),
+        sh = { type: ShadingType.CLEAR, fill: LIGHT, color: 'auto' };
+      const ic = (runs, w) =>
+        new TableCell({
+          width: { size: w, type: WidthType.DXA },
+          shading: sh,
+          margins: { left: 140, top: 30, bottom: 30 },
+          children: [P(runs)],
+        });
+      const k = s => t(s, { bold: true, color: NAVY });
+      const rows = [
+        new TableRow({
+          children: [
+            ic([k('Buổi: '), t(dateShort)], h),
+            ic(
+              [k('Môn kiểm tra: '), t(SUB, { bold: true, size: 28, color: ACC }), t(TIME ? `  (${TIME})` : '', { bold: true })],
+              W - h,
+            ),
+          ],
+        }),
+      ];
+      if (two)
+        rows.push(
+          new TableRow({
+            children: [
+              ic([k('Thư ký hội đồng thi: '), t(ctx.dh ? ctx.dh + ' (Điều hành – Giám sát)' : '')], h),
+              ic([k('Người ghi biên bản: '), t('.................................................................')], W - h),
+            ],
+          }),
+        );
+      return new Table({
+        width: { size: W, type: WidthType.DXA },
+        columnWidths: [h, W - h],
+        borders: { top: bd, bottom: bd, left: bd, right: bd, insideHorizontal: none, insideVertical: none },
+        rows,
+      });
+    }
+    const spacer = (a = 80) => P(t('', { size: 6 }), { a });
+
+    /* --- Bảng 1 --- */
+    const list = ordered(ctx.list);
+    const GN = [
+      'I. ĐIỀU HÀNH – TRỰC ĐỀ',
+      `II. COI KIỂM TRA TẠI PHÒNG (P.1 – P.${ctx.rooms})`,
+      'III. GIÁM SÁT HÀNH LANG – VĂN PHÒNG – KHÁC',
+    ];
+    const items = [];
+    let lastG = -1;
+    list.forEach((x, i) => {
+      const g = groupOf(x.task);
+      if (g !== lastG) {
+        items.push({ group: GN[g] });
+        lastG = g;
+      }
+      items.push([String(i + 1), x.name, x.to, x.task]);
+    });
+    const n = list.length,
+      cut = Math.ceil(n / 2);
+    let cnt = 0,
+      left = [],
+      right = [],
+      lg = null;
+    for (const it of items) {
+      if (it.group) {
+        lg = it.group;
+        (cnt < cut ? left : right).push(it);
+        continue;
+      }
+      if (cnt === cut && right.length === 0) right.push({ group: lg + ' (tiếp)' });
+      (cnt < cut ? left : right).push(it);
+      cnt++;
+    }
+    const HALF = 7700,
+      GAP = 238;
+    const fs = n > 52 ? 19 : 21;
+    const cols = [520, 2430, 720, 1450, 880, 560, 520, 620];
+    const heads = ['STT', 'Họ và tên giáo viên', 'Tổ', 'Nhiệm vụ', 'Thu bài\n(P… → P…)', 'Vắng', 'Trễ', 'Ghi chú'];
+    const cell = (txt, i, o = {}) =>
+      new TableCell({
+        width: { size: cols[i], type: WidthType.DXA },
+        borders: cb,
+        verticalAlign: VerticalAlign.CENTER,
+        shading: o.fill ? { type: ShadingType.CLEAR, fill: o.fill, color: 'auto' } : undefined,
+        margins: { left: 60, right: 60, top: 15, bottom: 15 },
+        children: String(txt)
+          .split('\n')
+          .map(s => P(t(s, { bold: o.bold, color: o.color, size: o.size || fs }), { al: i === 1 && !o.head ? LEFT : C })),
+      });
+    function half(arr) {
+      const rows = [
+        new TableRow({
+          tableHeader: true,
+          height: { value: 430, rule: HeightRule.ATLEAST },
+          children: heads.map((h, i) =>
+            cell(h, i, { head: true, bold: true, color: 'FFFFFF', fill: NAVY, size: i === 4 ? 16 : 18 }),
+          ),
+        }),
+      ];
+      let z = 0;
+      for (const r of arr) {
+        if (r.group) {
+          rows.push(
+            new TableRow({
+              cantSplit: true,
+              children: [
+                new TableCell({
+                  columnSpan: 8,
+                  width: { size: HALF, type: WidthType.DXA },
+                  borders: cb,
+                  shading: { type: ShadingType.CLEAR, fill: GROUP, color: 'auto' },
+                  margins: { left: 100, top: 15, bottom: 15 },
+                  children: [P(t(r.group, { bold: true, color: NAVY, size: 20 }))],
+                }),
+              ],
+            }),
+          );
+          z = 0;
+          continue;
+        }
+        const fill = z++ % 2 ? 'F5F8FC' : undefined;
+        rows.push(
+          new TableRow({
+            cantSplit: true,
+            height: { value: 285, rule: HeightRule.ATLEAST },
+            children: [r[0], r[1], r[2], r[3], '', '', '', ''].map((v, i) =>
+              cell(v, i, { fill, bold: i === 3, color: i === 3 ? NAVY : undefined }),
+            ),
+          }),
+        );
+      }
+      return new Table({ layout: TableLayoutType.FIXED, width: { size: HALF, type: WidthType.DXA }, columnWidths: cols, rows });
+    }
+    const outer = new Table({
+      width: { size: W_L, type: WidthType.DXA },
+      columnWidths: [HALF, GAP, HALF],
+      borders: noB,
+      rows: [
+        new TableRow({
+          children: [
+            new TableCell({
+              width: { size: HALF, type: WidthType.DXA },
+              borders: noB,
+              children: [half(left), P(t('', { size: 2 }))],
+            }),
+            new TableCell({ width: { size: GAP, type: WidthType.DXA }, borders: noB, children: [P(t(''))] }),
+            new TableCell({
+              width: { size: HALF, type: WidthType.DXA },
+              borders: noB,
+              children: [half(right), P(t('', { size: 2 }))],
+            }),
+          ],
+        }),
+      ],
+    });
+
+    /* --- Sơ đồ chỗ ngồi --- */
+    const DC = [2500, 1150, 2500, 1500, 2500, 1150, 2500];
+    const dot = { style: BorderStyle.DOTTED, size: 4, color: 'BFBFBF' };
+    const deskB = { style: BorderStyle.SINGLE, size: 12, color: NAVY };
+    const dcell = (i, txt, o = {}) =>
+      new TableCell({
+        width: { size: DC[i], type: WidthType.DXA },
+        columnSpan: o.span,
+        verticalAlign: VerticalAlign.CENTER,
+        borders: o.desk
+          ? { top: deskB, bottom: deskB, left: deskB, right: deskB }
+          : { top: dot, bottom: dot, left: dot, right: dot },
+        shading: o.fill ? { type: ShadingType.CLEAR, fill: o.fill, color: 'auto' } : undefined,
+        children: [
+          P(
+            t(txt, {
+              font: o.arrow ? 'Cambria Math' : F,
+              size: o.size || (o.desk ? 34 : 30),
+              bold: o.bold !== false,
+              color: o.color || (o.desk ? NAVY : '404040'),
+            }),
+            { al: C },
+          ),
+        ],
+      });
+    const R = (h, cells) => new TableRow({ height: { value: h, rule: HeightRule.EXACT }, cantSplit: true, children: cells });
+    const seats = Math.max(4, ctx.seats || 24),
+      nr = Math.ceil(seats / 4);
+    const rh = nr <= 6 ? [640, 420] : nr <= 8 ? [520, 300] : [440, 220];
+    const dRows = [
+      R(620, [
+        dcell(0, ''),
+        dcell(1, '⇩', { arrow: true, size: 48, color: '7F7F7F' }),
+        dcell(2, 'BẢNG', { span: 3, fill: '404040', color: 'FFFFFF', size: 32 }),
+        dcell(5, '⇩', { arrow: true, size: 48, color: '7F7F7F' }),
+        dcell(6, ''),
+      ]),
+      R(
+        300,
+        DC.map((_, i) => dcell(i, '')),
+      ),
+    ];
+    for (let k = 0; k < nr; k++) {
+      const b = k * 4;
+      const nums = k % 2 === 0 ? [b + 1, b + 2, b + 3, b + 4] : [b + 4, b + 3, b + 2, b + 1];
+      const lab = v => (v <= seats ? String(v) : '');
+      const ar = k % 2 === 0 ? '→' : '←';
+      dRows.push(
+        R(rh[0], [
+          dcell(0, lab(nums[0]), { desk: nums[0] <= seats, fill: nums[0] <= seats ? LIGHT : undefined }),
+          dcell(1, ar, { arrow: true }),
+          dcell(2, lab(nums[1]), { desk: nums[1] <= seats, fill: nums[1] <= seats ? LIGHT : undefined }),
+          dcell(3, ''),
+          dcell(4, lab(nums[2]), { desk: nums[2] <= seats, fill: nums[2] <= seats ? LIGHT : undefined }),
+          dcell(5, ar, { arrow: true }),
+          dcell(6, lab(nums[3]), { desk: nums[3] <= seats, fill: nums[3] <= seats ? LIGHT : undefined }),
+        ]),
+      );
+      if (k < nr - 1)
+        dRows.push(
+          R(
+            rh[1],
+            DC.map((_, i) => dcell(i, (k % 2 === 0 && i === 6) || (k % 2 === 1 && i === 0) ? '↓' : '', { arrow: true })),
+          ),
+        );
+    }
+    const diag = new Table({
+      layout: TableLayoutType.FIXED,
+      alignment: C,
+      width: { size: DC.reduce((a, b) => a + b, 0), type: WidthType.DXA },
+      columnWidths: DC,
+      rows: dRows,
+    });
+    const last = seats;
+
+    /* --- Bảng 2, 3 --- */
+    const roomList = list
+      .filter(x => /^P\.\d+$/.test(x.task))
+      .map(x => ({ p: +x.task.slice(2), gv: x.name }))
+      .sort((a, b) => a.p - b.p);
+    function bigTable(kind, W) {
+      let cols, heads, body;
+      if (kind === 2) {
+        cols = [600, 3000, 1100, 1300, 1300, 1100, 2088];
+        heads = [
+          [
+            ['STT', 1, 2],
+            ['Họ và tên giáo viên', 1, 2],
+            ['Coi phòng', 1, 2],
+            ['Số đề in trên túi đề', 2, 1],
+            ['Túi hồ sơ', 1, 2],
+            ['Chữ ký giáo viên', 1, 2],
+          ],
+          [['Tự luận'], ['Trắc nghiệm']],
+        ];
+        body = roomList.map((r, i) => [String(i + 1), r.gv, 'P.' + r.p, '', '', String(r.p), '']);
+      } else {
+        cols = [550, 800, 800, 1000, 2600, 1100, 1100, 850, 850, 3000, 2988];
+        heads = [
+          [
+            ['STT', 1, 3],
+            ['Phòng', 1, 3],
+            ['Sĩ số', 1, 3],
+            ['Hiện diện', 1, 3],
+            ['SBD học sinh vắng', 1, 3],
+            ['Tình hình nộp bài kiểm tra', 4, 1],
+            ['Họ và tên giáo viên', 1, 3],
+            ['Chữ ký giáo viên', 1, 3],
+          ],
+          [
+            ['Số bài thất lạc', 1, 2],
+            ['Số bài nộp', 1, 2],
+            ['Số tờ', 2, 1],
+          ],
+          [['TL'], ['TN']],
+        ];
+        body = roomList.map((r, i) => [String(i + 1), String(r.p), ctx.siSo[r.p] || '', '', '', '', '', '', '', r.gv, '']);
+      }
+      const grid = heads.map(() => Array(cols.length).fill(false));
+      const hRows = heads.map((row, ri) => {
+        const cells = [];
+        let ci = 0;
+        for (const [txt, cs = 1, rs = 1] of row) {
+          while (grid[ri][ci]) ci++;
+          for (let a = 0; a < rs; a++) for (let b = 0; b < cs; b++) grid[ri + a][ci + b] = true;
+          const w = cols.slice(ci, ci + cs).reduce((x, y) => x + y, 0);
+          cells.push(
+            new TableCell({
+              width: { size: w, type: WidthType.DXA },
+              columnSpan: cs > 1 ? cs : undefined,
+              rowSpan: rs > 1 ? rs : undefined,
+              borders: cb,
+              verticalAlign: VerticalAlign.CENTER,
+              shading: { type: ShadingType.CLEAR, fill: NAVY, color: 'auto' },
+              margins: { left: 40, right: 40 },
+              children: [P(t(txt, { bold: true, color: 'FFFFFF', size: 20 }), { al: C })],
+            }),
+          );
+          ci += cs;
+        }
+        return new TableRow({ tableHeader: true, height: { value: 300, rule: HeightRule.ATLEAST }, children: cells });
+      });
+      const RH = kind === 3 ? 330 : roomList.length > 31 ? 300 : 345;
+      const nameCol = kind === 2 ? 1 : 9,
+        roomCol = kind === 2 ? 2 : 1;
+      const bRows = body.map(
+        (r, i) =>
+          new TableRow({
+            cantSplit: true,
+            height: { value: RH, rule: HeightRule.EXACT },
+            children: r.map(
+              (v, j) =>
+                new TableCell({
+                  width: { size: cols[j], type: WidthType.DXA },
+                  borders: cb,
+                  verticalAlign: VerticalAlign.CENTER,
+                  shading: i % 2 ? { type: ShadingType.CLEAR, fill: 'F5F8FC', color: 'auto' } : undefined,
+                  margins: { left: 80, right: 60 },
+                  children: [
+                    P(t(v, { size: 22, bold: j === roomCol, color: j === roomCol ? NAVY : undefined }), {
+                      al: j === nameCol ? LEFT : C,
+                    }),
+                  ],
+                }),
+            ),
+          }),
+      );
+      return new Table({
+        layout: TableLayoutType.FIXED,
+        width: { size: W, type: WidthType.DXA },
+        columnWidths: cols,
+        rows: [...hRows, ...bRows],
+      });
+    }
+    function sign(W) {
+      const h = Math.floor(W / 2);
+      return new Table({
+        width: { size: W, type: WidthType.DXA },
+        columnWidths: [h, W - h],
+        borders: noB,
+        rows: [
+          new TableRow({
+            cantSplit: true,
+            children: [
+              new TableCell({
+                width: { size: h, type: WidthType.DXA },
+                borders: noB,
+                children: [
+                  P(t('THƯ KÝ HỘI ĐỒNG THI', { bold: true, size: 23 }), { al: C, b: 140 }),
+                  P(t('(Ký và ghi rõ họ tên)', { italics: true, size: 20 }), { al: C, a: 700 }),
+                  P(t(ctx.dh || '', { bold: true, size: 23 }), { al: C }),
+                ],
+              }),
+              new TableCell({
+                width: { size: W - h, type: WidthType.DXA },
+                borders: noB,
+                children: [
+                  P(t('NGƯỜI GHI BIÊN BẢN', { bold: true, size: 23 }), { al: C, b: 140 }),
+                  P(t('(Ký và ghi rõ họ tên)', { italics: true, size: 20 }), { al: C, a: 700 }),
+                  P(t('')),
+                ],
+              }),
+            ],
+          }),
+        ],
+      });
+    }
+
+    const LAND = {
+      size: { width: 11906, height: 16838, orientation: PageOrientation.LANDSCAPE },
+      margin: { top: 567, bottom: 500, left: 600, right: 600 },
+    };
+    const PORT = { size: { width: 11906, height: 16838 }, margin: { top: 567, bottom: 500, left: 709, right: 709 } };
+    let sections = [
+      {
+        properties: { page: LAND },
+        children: [
+          header(W_L, 6000),
+          ...titles('BẢNG PHÂN CÔNG VÀ TÌNH HÌNH GIÁO VIÊN COI KIỂM TRA'),
+          info(W_L, true),
+          spacer(),
+          outer,
+          new Paragraph({ children: [new PageBreak()] }),
+          P(t('SƠ ĐỒ ĐÁNH SỐ BÁO DANH – CHỖ NGỒI THÍ SINH', { size: 34, bold: true, color: '00A651' }), { al: C, b: 200 }),
+          P(
+            t(
+              `Môn ${SUB}${TIME ? ' (' + TIME + ')' : ''}${ctx.khoi ? ' – Khối ' + ctx.khoi : ''} – Kiểm tra ${ctx.ky.charAt(0).toLowerCase() + ctx.ky.slice(1)}`,
+              { size: 24, italics: true },
+            ),
+            { al: C, a: 300 },
+          ),
+          diag,
+          P(
+            [
+              t('Cách đánh số: ', { bold: true, color: NAVY, size: 24 }),
+              t(
+                `số báo danh chạy theo hình zíc-zắc – hàng 1 từ trái sang phải (1 → 4), hàng 2 quay ngược từ phải sang trái (5 → 8), cứ thế đến số ${last}.`,
+                { size: 24 },
+              ),
+            ],
+            { al: C, b: 300 },
+          ),
+        ],
+      },
+      {
+        properties: { page: PORT },
+        children: [
+          header(W_P, 4900),
+          ...titles('BIÊN BẢN NHẬN TÚI ĐỀ KIỂM TRA VÀ HỒ SƠ PHÒNG THI'),
+          info(W_P, false),
+          spacer(100),
+          bigTable(2, W_P),
+          sign(W_P),
+        ],
+      },
+      {
+        properties: { page: LAND },
+        children: [
+          header(W_L, 6000),
+          ...titles('BIÊN BẢN THU BÀI KIỂM TRA TẠI PHÒNG HỘI ĐỒNG'),
+          info(W_L, false),
+          spacer(100),
+          bigTable(3, W_L),
+          sign(W_L),
+        ],
+      },
+    ];
+
+    const hs = ctx.hshn || [];
+    if (hs.length) {
+      const k = subjKey(subj.name);
+      const hc = [700, 3400, 1100, 2900, 1200, 1188];
+      const hh = ['STT', 'Họ và tên học sinh', 'Lớp', 'GV dạy môn ' + norm(subj.name), 'Phòng thi', 'Ghi chú'];
+      const hRow = new TableRow({
+        tableHeader: true,
+        height: { value: 420, rule: HeightRule.ATLEAST },
+        children: hh.map(
+          (h, i) =>
+            new TableCell({
+              width: { size: hc[i], type: WidthType.DXA },
+              borders: cb,
+              verticalAlign: VerticalAlign.CENTER,
+              shading: { type: ShadingType.CLEAR, fill: NAVY, color: 'auto' },
+              children: [P(t(h, { bold: true, color: 'FFFFFF', size: 21 }), { al: C })],
+            }),
+        ),
+      });
+      const bR = hs.map(
+        (x, i) =>
+          new TableRow({
+            cantSplit: true,
+            height: { value: 400, rule: HeightRule.ATLEAST },
+            children: [String(i + 1), x.name, x.lop, x.gv[k] || (Object.keys(x.gv).length ? '—' : ''), '', ''].map(
+              (v, j) =>
+                new TableCell({
+                  width: { size: hc[j], type: WidthType.DXA },
+                  borders: cb,
+                  verticalAlign: VerticalAlign.CENTER,
+                  shading: i % 2 ? { type: ShadingType.CLEAR, fill: 'F5F8FC', color: 'auto' } : undefined,
+                  margins: { left: 90, right: 60 },
+                  children: [P(t(v, { size: 23, bold: j === 1 }), { al: j === 1 || j === 3 ? LEFT : C })],
+                }),
+            ),
+          }),
+      );
+      sections.push({
+        properties: { page: PORT },
+        children: [
+          header(W_P, 4900),
+          ...titles('DANH SÁCH HỌC SINH HÒA NHẬP' + (ctx.khoi ? ' – KHỐI ' + ctx.khoi : '')),
+          info(W_P, false),
+          spacer(100),
+          new Table({
+            layout: TableLayoutType.FIXED,
+            width: { size: W_P, type: WidthType.DXA },
+            columnWidths: hc,
+            rows: [hRow, ...bR],
+          }),
+          P([t('Tổng cộng: ', { bold: true, color: NAVY, size: 23 }), t(hs.length + ' học sinh hòa nhập.', { size: 23 })], {
+            b: 160,
+          }),
+          sign(W_P),
+        ],
+      });
+    }
+    return new Document({
+      creator: ctx.school,
+      title: 'Biên bản coi kiểm tra – ' + SUB,
+      styles: { default: { document: { run: { font: F, size: 22 } } } },
+      sections,
+    });
+  }
+
+  /** Bỏ dấu tiếng Việt và ký tự lạ để tên file an toàn trên mọi máy. */
+  const safeName = s =>
+    String(s)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .replace(/[^A-Za-z0-9 ._-]/g, '')
+      .replace(/\s+/g, '_');
+
+  function fileName(ctx, subj) {
+    return safeName(`Bien ban coi KT ${norm(subj.name)} ${ctx.buoi} ${ctx.dateShort.replace(/\//g, '-')}`) + '.docx';
+  }
+  function zipName(ctx) {
+    return safeName(`Bien ban coi KT ${ctx.buoi} ${ctx.dateShort.replace(/\//g, '-')}`) + '.zip';
+  }
+
+  return {
+    parse,
+    parseHSHN,
+    autoAssign,
+    validate,
+    ordered,
+    groupOf,
+    buildDoc,
+    fileName,
+    zipName,
+    subjKey,
+    fmtShort,
+    fmtLong,
+    norm,
+    DAYS,
+    UserError,
+  };
+})();
+if (typeof module !== 'undefined') module.exports = BB;

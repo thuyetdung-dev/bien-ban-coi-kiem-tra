@@ -2,697 +2,239 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Biên bản coi kiểm tra</title>
-<meta name="claude:search" content="Công cụ cho giáo viên điều hành kỳ kiểm tra: tải file phân công coi thi toàn trường, chọn buổi mình điều hành, nhập môn và giờ thi. Trang tự phân công phòng, trực đề, hành lang và xuất trọn bộ biên bản Word: bảng phân công, sơ đồ chỗ ngồi, biên bản nhận túi đề, biên bản thu bài. Giao diện trắng đen kiểu bảng giờ, điểm nhấn đỏ.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Biên bản coi kiểm tra – tạo nhanh bộ biên bản Word</title>
+<meta name="description" content="Công cụ miễn phí cho giáo viên điều hành kỳ kiểm tra: tải file phân công coi kiểm tra, chọn buổi điều hành, nhập môn thi và nhận trọn bộ biên bản Word (Bảng 1 phân công, sơ đồ chỗ ngồi, Bảng 2 nhận túi đề, Bảng 3 thu bài).">
+<meta name="author" content="Hồ Thuyết Dũng – Tổ Toán, Trường THPT Phan Đăng Lưu">
+<meta name="theme-color" content="#1f3864">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Biên bản coi kiểm tra">
+<meta property="og:description" content="Tải file phân công coi kiểm tra, chọn buổi điều hành và nhận trọn bộ biên bản Word chỉ trong vài phút.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#9a9a9a);--line:light-dark(#d9d9d9,#333);--soft:light-dark(#f4f4f4,#1a1a1a);--red:#e4002b}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
-main{max-width:1240px;margin:0 auto;padding:0 20px 80px}
-h1,h2{font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
-button,input,select,textarea{font:inherit;color:inherit}
-input,select,textarea{font-size:16px;background:var(--bg);border:1.5px solid var(--line);border-radius:6px;padding:9px 11px;width:100%}
-input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid var(--red);outline-offset:1px}
-button{min-height:44px;border:0;border-radius:6px;padding:0 18px;font-weight:700;cursor:pointer;background:var(--ink);color:var(--bg)}
-button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
-button.red{background:var(--red);color:#fff}
-button:disabled{opacity:.4;cursor:not-allowed}
-label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
-.scroll{overflow-x:auto}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
-</style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/app.css">
+<script src="assets/js/theme.js"></script>
 </head>
 <body>
-<main>
+<a class="skip" href="#main">Bỏ qua, tới nội dung chính</a>
 
-<style>
-header{border-top:10px solid var(--ink);padding:28px 0 22px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:end}
-header h1{font-size:clamp(32px,6vw,52px)}
-header p{margin:10px 0 0;color:var(--mute);max-width:60ch}
-.steps{display:flex;gap:6px;flex-wrap:wrap}
-.steps span{font-weight:800;font-size:14px;padding:6px 10px;border:1.5px solid var(--line);border-radius:99px;color:var(--mute)}
-.steps span.on{background:var(--red);border-color:var(--red);color:#fff}
-</style>
-<header>
-  <div>
-    <h1>Biên bản coi kiểm tra</h1>
-    <p>Tải file phân công coi thi toàn trường, chọn buổi thầy cô điều hành, nhập môn và giờ thi. Trang tự phân công và xuất trọn bộ biên bản Word cho từng môn.</p>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="./" aria-label="Biên bản coi kiểm tra – trang chủ">
+      <img src="assets/favicon.svg" alt="" width="36" height="36">
+      <span><b>Biên bản coi kiểm tra</b><small>Công cụ cho giáo viên điều hành</small></span>
+    </a>
+    <nav class="topnav" aria-label="Liên kết nhanh">
+      <a href="#huong-dan">Hướng dẫn</a>
+      <button type="button" class="icon-btn" id="themeBtn" aria-label="Đổi giao diện sáng / tối" title="Đổi giao diện sáng / tối">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/></svg>
+      </button>
+    </nav>
   </div>
-  <div class="steps" id="steps"><span class="on">1 File</span><span>2 Buổi</span><span>3 Môn thi</span><span>4 Phân công</span><span>5 Xuất</span></div>
 </header>
 
-<style>
-section.blk{display:grid;grid-template-columns:120px minmax(0,1fr);gap:20px;border-top:3px solid var(--ink);padding:24px 0}
-.num{font-size:88px;font-weight:800;font-stretch:125%;line-height:.8;color:var(--ink)}
-section.blk.off{opacity:.35;pointer-events:none}
-section.blk h2{font-size:clamp(22px,3vw,30px);margin-bottom:12px}
-.hint{color:var(--mute);font-size:14px;margin:6px 0 0}
-@media(max-width:700px){section.blk{grid-template-columns:1fr;gap:6px}.num{font-size:56px}}
-.drop{display:grid;place-items:center;text-align:center;border:2.5px dashed var(--line);border-radius:10px;padding:34px 16px;cursor:pointer;background:var(--soft)}
-.drop.over{border-color:var(--red)}
-.drop strong{font-size:20px}
-.ok{color:var(--red);font-weight:700}
-.hs{margin-top:16px;padding-top:14px;border-top:1.5px solid var(--line)}
-</style>
-<section class="blk" id="s1">
-  <div class="num">1</div>
-  <div>
-    <h2>File phân công coi kiểm tra</h2>
-    <label class="drop" id="drop" for="file">
-      <strong>Chọn hoặc kéo thả file Excel (.xlsx)</strong>
-      <span class="hint">File PCCT toàn trường, có cột Họ và tên, Bộ môn và các buổi Sáng/Chiều</span>
-    </label>
-    <input type="file" id="file" accept=".xlsx,.xls" hidden>
-    <p class="hint" id="fileMsg"></p>
-    <div class="hs">
-      <label for="hsFile">Danh sách học sinh hòa nhập (không bắt buộc)</label>
-      <input type="file" id="hsFile" accept=".xlsx,.xls">
-      <p class="hint" id="hsMsg">File Excel có cột họ tên học sinh và cột Lớp. App lọc theo khối của buổi thi và thêm một trang danh sách vào biên bản. File chỉ được đọc trên máy này, không lưu lại.</p>
+<main id="main" class="wrap">
+  <section class="hero">
+    <div>
+      <h1>Tạo trọn bộ biên bản coi kiểm tra trong vài phút</h1>
+      <p>Tải file phân công coi kiểm tra của trường, chọn buổi thầy cô điều hành, nhập môn thi. Trang tự phân công phòng, trực đề, hành lang và xuất file Word cho từng môn.</p>
     </div>
-  </div>
-</section>
+    <ul class="badges">
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Z"/></svg>File chỉ xử lý trên máy của thầy cô, không gửi đi đâu</li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5V4Zm9 0v5h5"/></svg>Bảng 1, sơ đồ chỗ ngồi, Bảng 2, Bảng 3</li>
+    </ul>
+  </section>
 
-<style>
-.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
-.ses{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:14px}
-.ses button{all:unset;cursor:pointer;border:1.5px solid var(--line);border-radius:8px;padding:12px 14px;display:block}
-.ses button:focus-visible{outline:3px solid var(--red)}
-.ses button[aria-pressed=true]{border-color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}
-.ses b{display:block;font-size:18px;font-stretch:112%}
-.ses small{display:block;color:var(--mute);font-size:14px}
-.ses .dh{color:var(--red);font-weight:700;font-size:14px}
-</style>
-<section class="blk off" id="s2">
-  <div class="num">2</div>
-  <div>
-    <h2>Buổi thầy cô điều hành</h2>
-    <div class="row2">
-      <div><label for="dhSel">Tìm theo tên giáo viên điều hành</label><select id="dhSel"><option value="">— Chọn tên —</option></select></div>
-      <div><label for="dateSel">Hoặc theo ngày</label><select id="dateSel"><option value="">— Tất cả các ngày —</option></select></div>
-    </div>
-    <div class="ses" id="sesList"></div>
-  </div>
-</section>
+  <ol class="stepper" id="stepper" aria-label="Các bước">
+    <li class="on"><span>1</span>Tải file</li>
+    <li><span>2</span>Chọn buổi</li>
+    <li><span>3</span>Môn thi</li>
+    <li><span>4</span>Phân công</li>
+    <li><span>5</span>Xuất biên bản</li>
+  </ol>
 
-<style>
-.subj{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 44px;gap:8px;margin-bottom:8px}
-.subj button{padding:0}
-.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:16px}
-details{margin-top:16px;border-top:1.5px solid var(--line);padding-top:10px}
-summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
-</style>
-<section class="blk off" id="s3">
-  <div class="num">3</div>
-  <div>
-    <h2>Môn thi trong buổi</h2>
-    <div class="subj" aria-hidden="true" style="margin-bottom:2px"><label>Môn</label><label>Giờ làm bài</label><span></span></div>
-    <div id="subjects"></div>
-    <button class="ghost" id="addSubj" type="button">+ Thêm môn</button>
-    <p class="hint" style="margin-top:14px">Trực đề lấy từ nhóm điều hành trong file (người được đánh X ở buổi này). Giáo viên khác không xếp trực đề.</p>
-    <div class="grid3">
-      <div><label for="rooms">Số phòng thi</label><input id="rooms" type="number" min="1" max="80" value="31" inputmode="numeric"></div>
-      <div><label for="seats">Số chỗ ngồi mỗi phòng (sơ đồ)</label><input id="seats" type="number" min="4" max="48" value="24" inputmode="numeric"></div>
-    </div>
-    <details>
-      <summary>Thông tin khác: kỳ kiểm tra, tên trường, hành lang, sĩ số</summary>
-      <div class="grid3">
-        <div><label for="ky">Kỳ kiểm tra</label><input id="ky"></div>
-        <div><label for="school">Tên trường</label><input id="school" value="Trường THPT Phan Đăng Lưu"></div>
+  <div class="alert alert-err" id="libErr" role="alert" hidden></div>
+
+  <!-- Bước 1 -->
+  <section class="card step" id="s1" aria-labelledby="s1t">
+    <div class="step-head">
+      <span class="step-no" aria-hidden="true">1</span>
+      <div>
+        <h2 id="s1t">File phân công coi kiểm tra</h2>
+        <p class="sub">File Excel phân công toàn trường, có cột Họ và tên, Bộ môn và các buổi Sáng / Chiều.</p>
       </div>
-      <div class="grid3">
-        <div><label for="hall">Vị trí giám sát hành lang (mỗi dòng một vị trí)</label><textarea id="hall" rows="6">HL C – Lầu 1
+    </div>
+
+    <div class="drop" id="drop" role="button" tabindex="0" aria-describedby="dropHint">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+      <strong>Chọn file Excel hoặc kéo thả vào đây</strong>
+      <span id="dropHint">Nhận file .xlsx hoặc .xls</span>
+    </div>
+    <input type="file" id="file" accept=".xlsx,.xls,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
+
+    <div class="filebox" id="fileBox" hidden>
+      <div class="filebox-main">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5V4Zm9 0v5h5M8 13l3 3 5-6"/></svg>
+        <div>
+          <b id="fileName"></b>
+          <span id="fileStats"></span>
+        </div>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" id="fileAgain">Chọn file khác</button>
+    </div>
+    <div id="fileMsg" aria-live="polite"></div>
+    <details class="group-box" id="groupBox" hidden>
+      <summary>Nhóm điều hành – trực đề trong file (<span id="groupCount">0</span> người)</summary>
+      <p class="muted">Người thuộc nhóm này được đánh X ở buổi nào thì buổi đó xếp trực đề, không coi phòng.</p>
+      <p id="groupList"></p>
+    </details>
+    <p class="muted small">Chưa có file? <a href="mau/PCCT_mau.xlsx" download>Tải file phân công mẫu</a> để xem cấu trúc hoặc dùng thử.</p>
+
+    <div class="sub-card">
+      <div class="sub-card-head">
+        <h3>Danh sách học sinh hòa nhập <span class="tag">Không bắt buộc</span></h3>
+        <p class="sub">File Excel có cột họ tên học sinh và cột Lớp. Trang lọc theo khối của buổi thi và thêm một trang danh sách vào biên bản.</p>
+      </div>
+      <div class="hs-row">
+        <label class="btn btn-ghost" for="hsFile" id="hsPick">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-7-7h14"/></svg>Chọn file học sinh hòa nhập
+        </label>
+        <input type="file" id="hsFile" class="visually-hidden" accept=".xlsx,.xls,.xlsm">
+        <button type="button" class="btn btn-ghost btn-sm" id="hsClear" hidden>Bỏ file này</button>
+        <a class="small" href="mau/HSHN_mau.xlsx" download>Tải file mẫu</a>
+      </div>
+      <div id="hsMsg" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- Bước 2 -->
+  <section class="card step locked" id="s2" aria-labelledby="s2t">
+    <div class="step-head">
+      <span class="step-no" aria-hidden="true">2</span>
+      <div>
+        <h2 id="s2t">Buổi thầy cô điều hành</h2>
+        <p class="sub">Chọn tên người điều hành hoặc chọn ngày, rồi bấm vào buổi cần làm biên bản.</p>
+      </div>
+    </div>
+    <p class="lock-note">Tải file phân công ở bước 1 để mở bước này.</p>
+    <div class="step-body">
+      <div class="grid-2">
+        <div class="field"><label for="dhSel">Giáo viên điều hành</label><select id="dhSel"><option value="">Tất cả</option></select></div>
+        <div class="field"><label for="dateSel">Ngày kiểm tra</label><select id="dateSel"><option value="">Tất cả các ngày</option></select></div>
+      </div>
+      <div class="sessions" id="sesList" role="list"></div>
+    </div>
+  </section>
+
+  <!-- Bước 3 -->
+  <section class="card step locked" id="s3" aria-labelledby="s3t">
+    <div class="step-head">
+      <span class="step-no" aria-hidden="true">3</span>
+      <div>
+        <h2 id="s3t">Môn thi trong buổi</h2>
+        <p class="sub">Mỗi môn sẽ có một file biên bản riêng. Trực đề lấy từ nhóm điều hành trong file (người được đánh X ở buổi này).</p>
+      </div>
+    </div>
+    <p class="lock-note">Chọn buổi ở bước 2 để mở bước này.</p>
+    <div class="step-body">
+      <div class="subj-head" aria-hidden="true"><span>Môn</span><span>Giờ làm bài</span><span></span></div>
+      <div id="subjects"></div>
+      <button class="btn btn-ghost btn-sm" id="addSubj" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-7-7h14"/></svg>Thêm môn
+      </button>
+      <div class="grid-2 mt">
+        <div class="field"><label for="rooms">Số phòng thi</label><input id="rooms" type="number" min="1" max="80" value="31" inputmode="numeric"><p class="help">Từ 1 đến 80 phòng</p></div>
+        <div class="field"><label for="seats">Số chỗ ngồi mỗi phòng (sơ đồ)</label><input id="seats" type="number" min="4" max="48" value="24" inputmode="numeric"><p class="help">Từ 4 đến 48 chỗ</p></div>
+      </div>
+      <details class="more">
+        <summary>Thông tin khác: kỳ kiểm tra, tên trường, hành lang, sĩ số</summary>
+        <div class="grid-2">
+          <div class="field"><label for="ky">Kỳ kiểm tra</label><input id="ky" autocomplete="off"><p class="help">Lấy từ tiêu đề file, sửa nếu cần</p></div>
+          <div class="field"><label for="school">Tên trường</label><input id="school" value="Trường THPT Phan Đăng Lưu" autocomplete="organization"></div>
+          <div class="field"><label for="hall">Vị trí giám sát hành lang</label><textarea id="hall" rows="6" aria-describedby="hallHelp">HL C – Lầu 1
 HL C – Lầu 2
 HL C – Lầu 3
 HL B – Lầu 1
 HL B – Lầu 2
-HL – Trệt</textarea></div>
-        <div><label for="siso">Sĩ số các phòng (không bắt buộc)</label><textarea id="siso" rows="6" placeholder="Một số cho mọi phòng, ví dụ 24&#10;hoặc lần lượt P.1, P.2…: 24 24 23 …"></textarea><p class="hint">Điền vào cột Sĩ số của Biên bản thu bài</p></div>
+HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng một vị trí</p></div>
+          <div class="field"><label for="siso">Sĩ số các phòng (không bắt buộc)</label><textarea id="siso" rows="6" aria-describedby="sisoHelp" placeholder="Một số cho mọi phòng, ví dụ: 24&#10;hoặc lần lượt P.1, P.2…: 24 24 23 …"></textarea><p class="help" id="sisoHelp">Điền vào cột Sĩ số của biên bản thu bài</p></div>
+        </div>
+      </details>
+      <div class="alert alert-err" id="s3Err" role="alert" hidden></div>
+      <div class="actions"><button class="btn btn-primary btn-lg" id="assignBtn" type="button">Phân công tự động</button></div>
+    </div>
+  </section>
+
+  <!-- Bước 4 -->
+  <section class="card step locked" id="s4" aria-labelledby="s4t">
+    <div class="step-head">
+      <span class="step-no" aria-hidden="true">4</span>
+      <div>
+        <h2 id="s4t">Phân công giáo viên</h2>
+        <p class="sub">Muốn đổi nhiệm vụ của ai thì chọn lại ở cột Nhiệm vụ. Trang tự kiểm tra phòng còn thiếu hoặc bị trùng.</p>
       </div>
-    </details>
-    <p style="margin-top:18px"><button class="red" id="assignBtn" type="button">Phân công tự động</button></p>
-  </div>
-</section>
+    </div>
+    <p class="lock-note">Bấm "Phân công tự động" ở bước 3 để mở bước này.</p>
+    <div class="step-body">
+      <div class="stats" id="stats"></div>
+      <div id="warn" aria-live="polite"></div>
+      <div class="actions actions-left"><button class="btn btn-ghost btn-sm" id="reassign" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M20 20v-6h-6M5 15a7 7 0 0 0 12 3M19 9A7 7 0 0 0 7 6"/></svg>Phân lại từ đầu</button></div>
+      <div class="table-wrap">
+        <table class="pc" id="pcTable">
+          <thead><tr><th scope="col">STT</th><th scope="col">Họ và tên</th><th scope="col">Tổ</th><th scope="col">Trong file</th><th scope="col">Nhiệm vụ</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
 
-<style>
-.warn{border-left:5px solid var(--red);background:var(--soft);padding:10px 14px;margin:0 0 14px;font-size:15px}
-.warn:empty{display:none}
-.good{border-left-color:var(--ink)}
-table.pc{width:100%;border-collapse:collapse;font-size:15px}
-table.pc th{background:var(--ink);color:var(--bg);text-align:left;padding:8px 10px;font-weight:700}
-table.pc td{border-bottom:1px solid var(--line);padding:5px 10px}
-table.pc td:first-child{width:3em;color:var(--mute)}
-table.pc select{padding:6px 8px;min-height:40px}
-table.pc tr.g td{background:var(--soft);font-weight:800;font-size:14px;padding-top:10px}
-.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-</style>
-<section class="blk off" id="s4">
-  <div class="num">4</div>
-  <div>
-    <h2>Phân công giáo viên</h2>
-    <p class="hint" style="margin:-4px 0 12px">Đổi nhiệm vụ của ai thì chọn lại ở cột Nhiệm vụ. Trang tự kiểm tra phòng còn thiếu hoặc bị trùng.</p>
-    <div class="warn" id="warn"></div>
-    <div class="bar"><button class="ghost" id="reassign" type="button">Phân lại từ đầu</button></div>
-    <div class="scroll"><table class="pc stack" id="pcTable"><thead><tr><th>STT</th><th>Họ và tên</th><th>Tổ</th><th>Trong file</th><th>Nhiệm vụ</th></tr></thead><tbody></tbody></table></div>
-  </div>
-</section>
+  <!-- Bước 5 -->
+  <section class="card step locked" id="s5" aria-labelledby="s5t">
+    <div class="step-head">
+      <span class="step-no" aria-hidden="true">5</span>
+      <div>
+        <h2 id="s5t">Xuất biên bản</h2>
+        <p class="sub">Mỗi môn một file Word gồm: Bảng 1 phân công (khổ ngang, 1 trang), sơ đồ chỗ ngồi, Bảng 2 nhận túi đề, Bảng 3 thu bài, và danh sách học sinh hòa nhập của khối (nếu đã tải file ở bước 1).</p>
+      </div>
+    </div>
+    <p class="lock-note">Phân công xong ở bước 4 để tải biên bản.</p>
+    <div class="step-body">
+      <div class="outs" id="outList"></div>
+      <div class="actions actions-left"><button class="btn btn-primary" id="zipBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Tải tất cả các môn (.zip)</button></div>
+      <div id="dlMsg" aria-live="polite"></div>
+    </div>
+  </section>
 
-<style>
-.out{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
-.card{border:1.5px solid var(--line);border-radius:10px;padding:16px}
-.card b{display:block;font-size:24px;font-stretch:112%;color:var(--red)}
-.card small{display:block;color:var(--mute);margin:2px 0 12px}
-.card button{width:100%}
-#dlMsg{margin-top:12px}
-</style>
-<section class="blk off" id="s5">
-  <div class="num">5</div>
-  <div>
-    <h2>Xuất biên bản</h2>
-    <p class="hint" style="margin:-4px 0 12px">Mỗi môn một file Word gồm: Bảng 1 phân công (khổ ngang, 1 trang) và sơ đồ chỗ ngồi, Bảng 2 biên bản nhận túi đề, Bảng 3 biên bản thu bài, và danh sách học sinh hòa nhập của khối (nếu đã tải file ở mục 1).</p>
-    <div class="out" id="outList"></div>
-    <p style="margin-top:14px"><button id="zipBtn" type="button">Tải tất cả các môn (.zip)</button></p>
-    <p class="hint" id="dlMsg"></p>
-  </div>
-</section>
-
+  <section class="card help-card" id="huong-dan" aria-labelledby="hdt">
+    <h2 id="hdt">Hướng dẫn nhanh</h2>
+    <ol class="howto">
+      <li><b>Tải file phân công.</b> File Excel có cột STT, Họ và tên giáo viên, Bộ môn; hàng ngày kiểm tra, hàng Sáng / Chiều; ô ghi <b>ĐH-GS</b> là người điều hành buổi đó, ô <b>X</b> là người coi kiểm tra. Hàng cuối ghi khối (K10, K11, K12) dưới từng buổi.</li>
+      <li><b>Chọn buổi.</b> Chọn tên mình ở ô Giáo viên điều hành, hoặc chọn ngày, rồi bấm vào buổi cần làm.</li>
+      <li><b>Nhập môn thi và giờ làm bài.</b> Kiểm tra lại số phòng, số chỗ ngồi. Phần "Thông tin khác" có tên trường, vị trí hành lang và sĩ số.</li>
+      <li><b>Bấm Phân công tự động.</b> Người ĐH-GS làm điều hành, nhóm điều hành có X làm trực đề, giáo viên bộ môn GDTC, GDQP, Tin ưu tiên giám sát hành lang, còn lại coi phòng theo thứ tự trong file. Muốn đổi thì chọn lại ở cột Nhiệm vụ.</li>
+      <li><b>Tải file Word</b> cho từng môn, hoặc tải tất cả trong một file .zip.</li>
+    </ol>
+    <p class="muted small">Trang nhớ tên trường, vị trí hành lang, số phòng và môn thi của từng buổi trên trình duyệt này để lần sau đỡ nhập lại. <button type="button" class="linklike" id="resetBtn">Xóa các thông tin đã nhớ</button></p>
+  </section>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/docx@9.8.1/dist/index.iife.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script>
-/* ===== Lõi: đọc file PCCT, phân công, xuất biên bản (cần global XLSX, docx) ===== */
-var BB = (function () {
-  const norm = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
-  const low = s => norm(s).toLowerCase();
-  const DAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+<footer class="footer">
+  <div class="wrap">
+    <p>Tác giả: <b>Hồ Thuyết Dũng</b> – Tổ Toán, Trường THPT Phan Đăng Lưu, TP. Hồ Chí Minh.</p>
+    <p class="muted small">Miễn phí cho mọi giáo viên. File chỉ được đọc trên máy của thầy cô, không lưu lên máy chủ nào.</p>
+  </div>
+</footer>
 
-  function toDate(v) {
-    if (v instanceof Date) return new Date(v.getFullYear(), v.getMonth(), v.getDate());
-    if (typeof v === 'number' && v > 30000 && v < 80000) { const d = XLSX.SSF.parse_date_code(v); return new Date(d.y, d.m - 1, d.d); }
-    if (typeof v === 'string') { const m = v.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/); if (m) return new Date(+m[3], +m[2] - 1, +m[1]); }
-    return null;
-  }
+<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
-  /* ---------- Đọc file PCCT ---------- */
-  function parse(arrayBuffer) {
-    const wb = XLSX.read(arrayBuffer, { type: 'array', cellDates: false });
-    let best = null;
-    for (const sn of wb.SheetNames) {
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null });
-      try { const r = parseRows(rows); if (r && (!best || r.teachers.length > best.teachers.length)) best = r; } catch (e) { }
-    }
-    if (!best) throw new Error('Không nhận ra bảng phân công coi kiểm tra trong file. File cần có cột "Họ và tên giáo viên", "Bộ môn" và hàng "Sáng / Chiều".');
-    return best;
-  }
-
-  function parseRows(rows) {
-    let hr = -1, nameCol = -1, subjCol = -1, sttCol = 0;
-    for (let r = 0; r < Math.min(rows.length, 40) && hr < 0; r++) {
-      (rows[r] || []).forEach((v, c) => { if (/họ\s*(và)?\s*tên/i.test(norm(v)) && nameCol < 0) { hr = r; nameCol = c; } });
-    }
-    if (hr < 0) return null;
-    rows[hr].forEach((v, c) => { if (/môn/i.test(norm(v)) && c !== nameCol && subjCol < 0) subjCol = c; if (/^stt$/i.test(norm(v))) sttCol = c; });
-    // hàng buổi
-    let sr = -1;
-    for (let r = hr; r < hr + 6 && r < rows.length; r++) {
-      if ((rows[r] || []).some(v => /^(sáng|chiều)$/i.test(norm(v)))) { sr = r; break; }
-    }
-    if (sr < 0) return null;
-    const ses = [];
-    rows[sr].forEach((v, c) => { if (/^(sáng|chiều)$/i.test(norm(v))) ses.push({ col: c, buoi: /^s/i.test(norm(v)) ? 'Sáng' : 'Chiều' }); });
-    // ngày + thứ: nhìn trái gần nhất ở các hàng giữa hr..sr
-    for (const s of ses) {
-      for (let r = hr; r < sr; r++) {
-        for (let c = s.col; c >= Math.max(0, s.col - 3); c--) {
-          const v = (rows[r] || [])[c];
-          const d = toDate(v);
-          if (d && !s.date) { s.date = d; break; }
-          if (/^thứ|chủ nhật/i.test(norm(v)) && !s.thu) { s.thu = norm(v); break; }
-        }
-      }
-    }
-    // dữ liệu
-    const teachers = []; let r = sr + 1, khoiRow = null;
-    for (; r < rows.length; r++) {
-      const row = rows[r] || []; const n = norm(row[nameCol]);
-      if (!n) {
-        if (row.some(v => /^K\s*\d{1,2}$/i.test(norm(v)))) { khoiRow = row; break; }
-        continue;
-      }
-      if (/^(tổng|cộng)/i.test(n)) continue;
-      const stt = row[sttCol];
-      if (stt == null || isNaN(+stt)) { if (teachers.length) { /* ghi chú cuối bảng */ break; } continue; }
-      const mark = {};
-      for (const s of ses) { const v = norm(row[s.col]); if (v) mark[s.col] = v; }
-      teachers.push({ name: n, to: norm(row[subjCol]), mark, dhGroup: Object.values(mark).some(v => /đh|điều hành/i.test(v)) });
-    }
-    { let lastDh = -1; teachers.forEach((t, i) => { if (t.dhGroup) lastDh = i; });
-      teachers.forEach((t, i) => { t.dhGroup = i <= lastDh; }); }
-    if (!khoiRow) for (; r < rows.length; r++) { const row = rows[r] || []; if (row.some(v => /^K\s*\d{1,2}$/i.test(norm(v)))) { khoiRow = row; break; } }
-    for (const s of ses) {
-      const k = khoiRow ? norm(khoiRow[s.col]).match(/\d{1,2}/) : null; s.khoi = k ? k[0] : '';
-      s.list = teachers.filter(t => t.mark[s.col]).map(t => ({ name: t.name, to: t.to, v: t.mark[s.col], dhGroup: t.dhGroup }));
-      s.dh = s.list.filter(t => /đh|điều hành/i.test(t.v)).map(t => t.name);
-      s.id = s.col;
-      s.label = `${s.thu || (s.date ? DAYS[s.date.getDay()] : '')}${s.date ? ' ' + fmtShort(s.date) : ''} – ${s.buoi}${s.khoi ? ' – Khối ' + s.khoi : ''}`;
-    }
-    // tiêu đề kỳ kiểm tra
-    let ky = '';
-    for (let i = 0; i < hr; i++) for (const v of rows[i] || []) { const m = norm(v).match(/kiểm tra\s+(.*?học kỳ\s+[IVX12]+).*?năm học\s*(\d{4})\s*[-–]\s*(\d{4})/i); if (m && !ky) ky = cap(m[1]) + ' – Năm học ' + m[2] + ' – ' + m[3]; }
-    return { group: teachers.filter(t => t.dhGroup).map(t => t.name), teachers, sessions: ses.filter(s => s.list.length), ky: ky || 'Cuối học kỳ I – Năm học 2026 – 2027' };
-  }
-  const cap = s => { s = low(s); return s.charAt(0).toUpperCase() + s.slice(1).replace(/học kỳ (i+|v|\d)/i, (a, b) => 'học kỳ ' + b.toUpperCase()); };
-  const fmtShort = d => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
-  const fmtLong = d => `ngày ${String(d.getDate()).padStart(2, '0')} tháng ${String(d.getMonth() + 1).padStart(2, '0')} năm ${d.getFullYear()}`;
-
-
-  /* ---------- Đọc file danh sách học sinh hòa nhập ---------- */
-  function parseHSHN(arrayBuffer) {
-    const wb = XLSX.read(arrayBuffer, { type: 'array' });
-    let best = [];
-    for (const sn of wb.SheetNames) {
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null });
-      let hr = -1, nameC = -1, lopC = -1, gvC = -1, monC = -1;
-      for (let r = 0; r < Math.min(rows.length, 30); r++) {
-        (rows[r] || []).forEach((v, c) => {
-          const x = low(v); if (!x || x.length > 45 || /^danh sách|^\(/.test(x)) return;
-          if (nameC < 0 && /(họ.*tên.*học sinh|học sinh hòa nhập|họ và tên hs|^họ và tên$|^họ tên$)/.test(x)) { nameC = c; hr = r; }
-          if (lopC < 0 && /^lớp/.test(x)) lopC = c;
-          if (gvC < 0 && /giáo viên/.test(x)) gvC = c;
-          if (monC < 0 && /^môn/.test(x)) monC = c;
-        });
-      }
-      if (nameC < 0 || lopC < 0) continue;
-      const out = []; let cur = null;
-      for (let r = hr + 1; r < rows.length; r++) {
-        const row = rows[r] || []; const n = norm(row[nameC]);
-        if (n && !/^(họ|học sinh|stt)/i.test(n)) {
-          const lop = norm(row[lopC]);
-          if (!/^\d{1,2}/.test(lop)) continue;
-          cur = { name: n, lop, gv: {} }; out.push(cur);
-        }
-        if (cur && gvC >= 0 && monC >= 0 && row[gvC] && row[monC]) {
-          const k = subjKey(row[monC]); if (!cur.gv[k]) cur.gv[k] = norm(row[gvC]);
-        }
-      }
-      if (out.length > best.length) best = out;
-    }
-    if (!best.length) throw new Error('Không tìm thấy danh sách học sinh. File cần có cột họ tên học sinh và cột Lớp.');
-    return best;
-  }
-
-  /* ---------- Phân công tự động ---------- */
-  const SUBJ = [['t anh', 'Anh'], ['t. anh', 'Anh'], ['toán', 'Toán'], ['văn', 'Văn'], ['ngữ văn', 'Văn'], ['anh', 'Anh'], ['tiếng anh', 'Anh'], ['lý', 'Lý'], ['vật lý', 'Lý'], ['hóa', 'Hóa'], ['hoá', 'Hóa'], ['sinh', 'Sinh'], ['sử', 'Sử'], ['lịch sử', 'Sử'], ['địa', 'Địa'], ['tin', 'Tin'], ['gdkt', 'GDKT PL'], ['gdcd', 'GDKT PL'], ['công nghệ', 'CN'], ['cn', 'CN']];
-  const subjKey = s => { const l = low(s); for (const [k, v] of SUBJ) if (l === k || l.startsWith(k + ' ') || l.startsWith(k)) return v; return norm(s); };
-  const SUPPORT = /gdtc|thể dục|gdqp|tin/i;
-
-  function autoAssign(session, opt) {
-    const subjects = opt.subjects.filter(s => norm(s.name));
-    const list = session.list.map((t, i) => ({ ...t, idx: i, task: '' }));
-    list.filter(t => /đh|điều hành/i.test(t.v)).forEach(t => t.task = 'ĐH-GS');
-    let free = list.filter(t => !t.task);
-    // trực đề: người thuộc nhóm điều hành (có ĐH-GS ở buổi khác) được đánh X ở buổi này
-    const used = new Set();
-    free.filter(x => x.dhGroup).forEach(x => {
-      const k = subjKey(x.to);
-      const m = subjects.find(s => subjKey(s.name) === k && !used.has(k));
-      if (m) { used.add(k); x.task = 'Trực đề ' + k; } else x.task = 'Trực đề';
-    });
-    free = free.filter(x => !x.task);
-    for (let i = 0; i < (opt.extraTrucDe || 0); i++) {
-      const t = free.find(x => !SUPPORT.test(x.to)) || free[0]; if (!t) break;
-      t.task = 'Trực đề'; free = free.filter(x => x !== t);
-    }
-    // hành lang & văn phòng ưu tiên GDTC, Tin, GDQP (lấy từ cuối danh sách)
-    const hl = opt.hallways.slice();
-    const nRooms = Math.min(opt.rooms, free.length);
-    let spare = free.length - nRooms; // số người dành cho HL/VP
-    const reserve = [];
-    const supp = free.filter(x => SUPPORT.test(x.to)).reverse();
-    const other = free.filter(x => !SUPPORT.test(x.to)).reverse();
-    while (reserve.length < spare) { const t = supp.shift() || other.shift(); if (!t) break; reserve.push(t); }
-    reserve.sort((a, b) => a.idx - b.idx);
-    reserve.forEach((t, i) => t.task = i < hl.length ? hl[i] : 'Văn phòng');
-    free = free.filter(x => !x.task);
-    free.forEach((t, i) => t.task = 'P.' + (i + 1));
-    return list;
-  }
-
-  function validate(list, rooms) {
-    const w = []; const seen = {};
-    list.forEach(t => { if (/^P\.\d+$/.test(t.task)) (seen[t.task] = seen[t.task] || []).push(t.name); });
-    const miss = []; for (let i = 1; i <= rooms; i++) if (!seen['P.' + i]) miss.push('P.' + i);
-    if (miss.length) w.push('Chưa có giáo viên coi: ' + miss.join(', '));
-    for (const k in seen) if (seen[k].length > 1) w.push(`${k} đang có ${seen[k].length} giáo viên: ${seen[k].join(', ')}`);
-    list.forEach(t => { if (!t.task) w.push(`${t.name} chưa có nhiệm vụ`); });
-    return w;
-  }
-
-  function groupOf(task) {
-    if (/^ĐH|^Trực đề/i.test(task)) return 0;
-    if (/^P\.\d+$/.test(task)) return 1;
-    return 2;
-  }
-  function ordered(list) {
-    const key = t => { const g = groupOf(t.task); const p = /^P\.(\d+)$/.exec(t.task); return [g, g === 0 ? (/^ĐH/.test(t.task) ? 0 : /^Trực đề .+/.test(t.task) ? 1 : 2) : 0, p ? +p[1] : 0, t.idx]; };
-    return list.slice().sort((a, b) => { const x = key(a), y = key(b); for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; });
-  }
-
-  /* ---------- Word ---------- */
-  function buildDoc(ctx, subj) {
-    const D = docx;
-    const { Document, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ShadingType, VerticalAlign, HeightRule, PageOrientation, TableLayoutType, PageBreak } = D;
-    const F = 'Times New Roman', NAVY = '1F3864', LIGHT = 'EAF0F8', GROUP = 'D6E0F0', ACC = 'C00000';
-    const C = AlignmentType.CENTER, LEFT = AlignmentType.LEFT;
-    const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
-    const noB = { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none };
-    const thin = { style: BorderStyle.SINGLE, size: 4, color: '8EA9DB' };
-    const cb = { top: thin, bottom: thin, left: thin, right: thin };
-    const bd = { style: BorderStyle.SINGLE, size: 12, color: NAVY };
-    const t = (text, o = {}) => new TextRun({ text: String(text), font: o.font || F, size: o.size || 22, bold: o.bold, italics: o.italics, color: o.color });
-    const P = (runs, o = {}) => new Paragraph({ alignment: o.al || LEFT, spacing: { before: o.b || 0, after: o.a || 0 }, children: Array.isArray(runs) ? runs : [runs] });
-    const W_L = 15638, W_P = 10488;
-    const SUB = norm(subj.name).toUpperCase(), TIME = norm(subj.time);
-    const dateTxt = `${ctx.buoi} – ${ctx.thu}, ${ctx.dateLong}${ctx.khoi ? ' – Khối ' + ctx.khoi : ''}`;
-    const dateShort = `${ctx.buoi} – ${ctx.thu}, ${ctx.dateShort}${ctx.khoi ? ' – Khối ' + ctx.khoi : ''}`;
-
-    function header(W, L1) {
-      return new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: [L1, W - L1], borders: noB, rows: [new TableRow({ children: [
-        new TableCell({ width: { size: L1, type: WidthType.DXA }, borders: noB, children: [P(t('SỞ GIÁO DỤC VÀ ĐÀO TẠO TP. HỒ CHÍ MINH', { size: W < 12000 ? 19 : 21 }), { al: C }), P(t(ctx.school.toUpperCase(), { size: 24, bold: true }), { al: C })] }),
-        new TableCell({ width: { size: W - L1, type: WidthType.DXA }, borders: noB, children: [P(t('CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', { size: 24, bold: true }), { al: C }), P(t('Độc lập – Tự do – Hạnh phúc', { size: 24, bold: true }), { al: C })] })] })] });
-    }
-    function titles(main) {
-      return [P(t(main, { size: 30, bold: true, color: NAVY }), { al: C, b: 100 }), P(t('KIỂM TRA ' + ctx.ky.toUpperCase(), { size: 22, bold: true }), { al: C, a: 80 })];
-    }
-    function info(W, two) {
-      const h = Math.floor(W / 2), sh = { type: ShadingType.CLEAR, fill: LIGHT, color: 'auto' };
-      const ic = (runs, w) => new TableCell({ width: { size: w, type: WidthType.DXA }, shading: sh, margins: { left: 140, top: 30, bottom: 30 }, children: [P(runs)] });
-      const k = s => t(s, { bold: true, color: NAVY });
-      const rows = [new TableRow({ children: [ic([k('Buổi: '), t(dateShort)], h), ic([k('Môn kiểm tra: '), t(SUB, { bold: true, size: 28, color: ACC }), t(TIME ? `  (${TIME})` : '', { bold: true })], W - h)] })];
-      if (two) rows.push(new TableRow({ children: [ic([k('Thư ký hội đồng thi: '), t(ctx.dh ? ctx.dh + ' (Điều hành – Giám sát)' : '')], h), ic([k('Người ghi biên bản: '), t('.................................................................')], W - h)] }));
-      return new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: [h, W - h], borders: { top: bd, bottom: bd, left: bd, right: bd, insideHorizontal: none, insideVertical: none }, rows });
-    }
-    const spacer = (a = 80) => P(t('', { size: 6 }), { a });
-
-    /* --- Bảng 1 --- */
-    const list = ordered(ctx.list);
-    const GN = ['I. ĐIỀU HÀNH – TRỰC ĐỀ', `II. COI KIỂM TRA TẠI PHÒNG (P.1 – P.${ctx.rooms})`, 'III. GIÁM SÁT HÀNH LANG – VĂN PHÒNG – KHÁC'];
-    const items = []; let lastG = -1;
-    list.forEach((x, i) => { const g = groupOf(x.task); if (g !== lastG) { items.push({ group: GN[g] }); lastG = g; } items.push([String(i + 1), x.name, x.to, x.task]); });
-    const n = list.length, cut = Math.ceil(n / 2);
-    let cnt = 0, left = [], right = [], lg = null;
-    for (const it of items) {
-      if (it.group) { lg = it.group; (cnt < cut ? left : right).push(it); continue; }
-      if (cnt === cut && right.length === 0) right.push({ group: lg + ' (tiếp)' });
-      (cnt < cut ? left : right).push(it); cnt++;
-    }
-    const HALF = 7700, GAP = 238;
-    const fs = n > 52 ? 19 : 21;
-    const cols = [520, 2430, 720, 1450, 880, 560, 520, 620];
-    const heads = ['STT', 'Họ và tên giáo viên', 'Tổ', 'Nhiệm vụ', 'Thu bài\n(P… → P…)', 'Vắng', 'Trễ', 'Ghi chú'];
-    const cell = (txt, i, o = {}) => new TableCell({ width: { size: cols[i], type: WidthType.DXA }, borders: cb, verticalAlign: VerticalAlign.CENTER,
-      shading: o.fill ? { type: ShadingType.CLEAR, fill: o.fill, color: 'auto' } : undefined, margins: { left: 60, right: 60, top: 15, bottom: 15 },
-      children: String(txt).split('\n').map(s => P(t(s, { bold: o.bold, color: o.color, size: o.size || fs }), { al: i === 1 && !o.head ? LEFT : C })) });
-    function half(arr) {
-      const rows = [new TableRow({ tableHeader: true, height: { value: 430, rule: HeightRule.ATLEAST }, children: heads.map((h, i) => cell(h, i, { head: true, bold: true, color: 'FFFFFF', fill: NAVY, size: i === 4 ? 16 : 18 })) })];
-      let z = 0;
-      for (const r of arr) {
-        if (r.group) { rows.push(new TableRow({ cantSplit: true, children: [new TableCell({ columnSpan: 8, width: { size: HALF, type: WidthType.DXA }, borders: cb, shading: { type: ShadingType.CLEAR, fill: GROUP, color: 'auto' }, margins: { left: 100, top: 15, bottom: 15 }, children: [P(t(r.group, { bold: true, color: NAVY, size: 20 }))] })] })); z = 0; continue; }
-        const fill = (z++ % 2) ? 'F5F8FC' : undefined;
-        rows.push(new TableRow({ cantSplit: true, height: { value: 285, rule: HeightRule.ATLEAST }, children: [r[0], r[1], r[2], r[3], '', '', '', ''].map((v, i) => cell(v, i, { fill, bold: i === 3, color: i === 3 ? NAVY : undefined })) }));
-      }
-      return new Table({ layout: TableLayoutType.FIXED, width: { size: HALF, type: WidthType.DXA }, columnWidths: cols, rows });
-    }
-    const outer = new Table({ width: { size: W_L, type: WidthType.DXA }, columnWidths: [HALF, GAP, HALF], borders: noB, rows: [new TableRow({ children: [
-      new TableCell({ width: { size: HALF, type: WidthType.DXA }, borders: noB, children: [half(left), P(t('', { size: 2 }))] }),
-      new TableCell({ width: { size: GAP, type: WidthType.DXA }, borders: noB, children: [P(t(''))] }),
-      new TableCell({ width: { size: HALF, type: WidthType.DXA }, borders: noB, children: [half(right), P(t('', { size: 2 }))] })] })] });
-
-    /* --- Sơ đồ chỗ ngồi --- */
-    const DC = [2500, 1150, 2500, 1500, 2500, 1150, 2500];
-    const dot = { style: BorderStyle.DOTTED, size: 4, color: 'BFBFBF' };
-    const deskB = { style: BorderStyle.SINGLE, size: 12, color: NAVY };
-    const dcell = (i, txt, o = {}) => new TableCell({ width: { size: DC[i], type: WidthType.DXA }, columnSpan: o.span, verticalAlign: VerticalAlign.CENTER,
-      borders: o.desk ? { top: deskB, bottom: deskB, left: deskB, right: deskB } : { top: dot, bottom: dot, left: dot, right: dot },
-      shading: o.fill ? { type: ShadingType.CLEAR, fill: o.fill, color: 'auto' } : undefined,
-      children: [P(t(txt, { font: o.arrow ? 'Cambria Math' : F, size: o.size || (o.desk ? 34 : 30), bold: o.bold !== false, color: o.color || (o.desk ? NAVY : '404040') }), { al: C })] });
-    const R = (h, cells) => new TableRow({ height: { value: h, rule: HeightRule.EXACT }, cantSplit: true, children: cells });
-    const seats = Math.max(4, ctx.seats || 24), nr = Math.ceil(seats / 4);
-    const rh = nr <= 6 ? [640, 420] : nr <= 8 ? [520, 300] : [440, 220];
-    const dRows = [R(620, [dcell(0, ''), dcell(1, '⇩', { arrow: true, size: 48, color: '7F7F7F' }), dcell(2, 'BẢNG', { span: 3, fill: '404040', color: 'FFFFFF', size: 32 }), dcell(5, '⇩', { arrow: true, size: 48, color: '7F7F7F' }), dcell(6, '')]), R(300, DC.map((_, i) => dcell(i, '')))];
-    for (let k = 0; k < nr; k++) {
-      const b = k * 4; const nums = k % 2 === 0 ? [b + 1, b + 2, b + 3, b + 4] : [b + 4, b + 3, b + 2, b + 1];
-      const lab = v => v <= seats ? String(v) : '';
-      const ar = k % 2 === 0 ? '→' : '←';
-      dRows.push(R(rh[0], [dcell(0, lab(nums[0]), { desk: nums[0] <= seats, fill: nums[0] <= seats ? LIGHT : undefined }), dcell(1, ar, { arrow: true }), dcell(2, lab(nums[1]), { desk: nums[1] <= seats, fill: nums[1] <= seats ? LIGHT : undefined }), dcell(3, ''), dcell(4, lab(nums[2]), { desk: nums[2] <= seats, fill: nums[2] <= seats ? LIGHT : undefined }), dcell(5, ar, { arrow: true }), dcell(6, lab(nums[3]), { desk: nums[3] <= seats, fill: nums[3] <= seats ? LIGHT : undefined })]));
-      if (k < nr - 1) dRows.push(R(rh[1], DC.map((_, i) => dcell(i, (k % 2 === 0 && i === 6) || (k % 2 === 1 && i === 0) ? '↓' : '', { arrow: true }))));
-    }
-    const diag = new Table({ layout: TableLayoutType.FIXED, alignment: C, width: { size: DC.reduce((a, b) => a + b, 0), type: WidthType.DXA }, columnWidths: DC, rows: dRows });
-    const last = seats;
-
-    /* --- Bảng 2, 3 --- */
-    const roomList = list.filter(x => /^P\.\d+$/.test(x.task)).map(x => ({ p: +x.task.slice(2), gv: x.name })).sort((a, b) => a.p - b.p);
-    function bigTable(kind, W) {
-      let cols, heads, body;
-      if (kind === 2) {
-        cols = [600, 3000, 1100, 1300, 1300, 1100, 2088];
-        heads = [[['STT', 1, 2], ['Họ và tên giáo viên', 1, 2], ['Coi phòng', 1, 2], ['Số đề in trên túi đề', 2, 1], ['Túi hồ sơ', 1, 2], ['Chữ ký giáo viên', 1, 2]], [['Tự luận'], ['Trắc nghiệm']]];
-        body = roomList.map((r, i) => [String(i + 1), r.gv, 'P.' + r.p, '', '', String(r.p), '']);
-      } else {
-        cols = [550, 800, 800, 1000, 2600, 1100, 1100, 850, 850, 3000, 2988];
-        heads = [[['STT', 1, 3], ['Phòng', 1, 3], ['Sĩ số', 1, 3], ['Hiện diện', 1, 3], ['SBD học sinh vắng', 1, 3], ['Tình hình nộp bài kiểm tra', 4, 1], ['Họ và tên giáo viên', 1, 3], ['Chữ ký giáo viên', 1, 3]], [['Số bài thất lạc', 1, 2], ['Số bài nộp', 1, 2], ['Số tờ', 2, 1]], [['TL'], ['TN']]];
-        body = roomList.map((r, i) => [String(i + 1), String(r.p), (ctx.siSo[r.p] || ''), '', '', '', '', '', '', r.gv, '']);
-      }
-      const grid = heads.map(() => Array(cols.length).fill(false));
-      const hRows = heads.map((row, ri) => { const cells = []; let ci = 0;
-        for (const [txt, cs = 1, rs = 1] of row) { while (grid[ri][ci]) ci++;
-          for (let a = 0; a < rs; a++) for (let b = 0; b < cs; b++) grid[ri + a][ci + b] = true;
-          const w = cols.slice(ci, ci + cs).reduce((x, y) => x + y, 0);
-          cells.push(new TableCell({ width: { size: w, type: WidthType.DXA }, columnSpan: cs > 1 ? cs : undefined, rowSpan: rs > 1 ? rs : undefined, borders: cb, verticalAlign: VerticalAlign.CENTER, shading: { type: ShadingType.CLEAR, fill: NAVY, color: 'auto' }, margins: { left: 40, right: 40 }, children: [P(t(txt, { bold: true, color: 'FFFFFF', size: 20 }), { al: C })] }));
-          ci += cs; }
-        return new TableRow({ tableHeader: true, height: { value: 300, rule: HeightRule.ATLEAST }, children: cells }); });
-      const RH = kind === 3 ? 330 : (roomList.length > 31 ? 300 : 345);
-      const nameCol = kind === 2 ? 1 : 9, roomCol = kind === 2 ? 2 : 1;
-      const bRows = body.map((r, i) => new TableRow({ cantSplit: true, height: { value: RH, rule: HeightRule.EXACT }, children: r.map((v, j) => new TableCell({ width: { size: cols[j], type: WidthType.DXA }, borders: cb, verticalAlign: VerticalAlign.CENTER, shading: i % 2 ? { type: ShadingType.CLEAR, fill: 'F5F8FC', color: 'auto' } : undefined, margins: { left: 80, right: 60 },
-        children: [P(t(v, { size: 22, bold: j === roomCol, color: j === roomCol ? NAVY : undefined }), { al: j === nameCol ? LEFT : C })] })) }));
-      return new Table({ layout: TableLayoutType.FIXED, width: { size: W, type: WidthType.DXA }, columnWidths: cols, rows: [...hRows, ...bRows] });
-    }
-    function sign(W) {
-      const h = Math.floor(W / 2);
-      return new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: [h, W - h], borders: noB, rows: [new TableRow({ cantSplit: true, children: [
-        new TableCell({ width: { size: h, type: WidthType.DXA }, borders: noB, children: [P(t('THƯ KÝ HỘI ĐỒNG THI', { bold: true, size: 23 }), { al: C, b: 140 }), P(t('(Ký và ghi rõ họ tên)', { italics: true, size: 20 }), { al: C, a: 700 }), P(t(ctx.dh || '', { bold: true, size: 23 }), { al: C })] }),
-        new TableCell({ width: { size: W - h, type: WidthType.DXA }, borders: noB, children: [P(t('NGƯỜI GHI BIÊN BẢN', { bold: true, size: 23 }), { al: C, b: 140 }), P(t('(Ký và ghi rõ họ tên)', { italics: true, size: 20 }), { al: C, a: 700 }), P(t(''))] })] })] });
-    }
-
-    const LAND = { size: { width: 11906, height: 16838, orientation: PageOrientation.LANDSCAPE }, margin: { top: 567, bottom: 500, left: 600, right: 600 } };
-    const PORT = { size: { width: 11906, height: 16838 }, margin: { top: 567, bottom: 500, left: 709, right: 709 } };
-    let sections = [
-      { properties: { page: LAND }, children: [header(W_L, 6000), ...titles('BẢNG PHÂN CÔNG VÀ TÌNH HÌNH GIÁO VIÊN COI KIỂM TRA'), info(W_L, true), spacer(), outer,
-        new Paragraph({ children: [new PageBreak()] }),
-        P(t('SƠ ĐỒ ĐÁNH SỐ BÁO DANH – CHỖ NGỒI THÍ SINH', { size: 34, bold: true, color: '00A651' }), { al: C, b: 200 }),
-        P(t(`Môn ${SUB}${TIME ? ' (' + TIME + ')' : ''}${ctx.khoi ? ' – Khối ' + ctx.khoi : ''} – Kiểm tra ${ctx.ky.charAt(0).toLowerCase() + ctx.ky.slice(1)}`, { size: 24, italics: true }), { al: C, a: 300 }),
-        diag,
-        P([t('Cách đánh số: ', { bold: true, color: NAVY, size: 24 }), t(`số báo danh chạy theo hình zíc-zắc – hàng 1 từ trái sang phải (1 → 4), hàng 2 quay ngược từ phải sang trái (5 → 8), cứ thế đến số ${last}.`, { size: 24 })], { al: C, b: 300 })] },
-      { properties: { page: PORT }, children: [header(W_P, 4900), ...titles('BIÊN BẢN NHẬN TÚI ĐỀ KIỂM TRA VÀ HỒ SƠ PHÒNG THI'), info(W_P, false), spacer(100), bigTable(2, W_P), sign(W_P)] },
-      { properties: { page: LAND }, children: [header(W_L, 6000), ...titles('BIÊN BẢN THU BÀI KIỂM TRA TẠI PHÒNG HỘI ĐỒNG'), info(W_L, false), spacer(100), bigTable(3, W_L), sign(W_L)] }
-    ];
-
-    const hs = (ctx.hshn || []);
-    if (hs.length) {
-      const k = subjKey(subj.name);
-      const hc = [700, 3400, 1100, 2900, 1200, 1188];
-      const hh = ['STT', 'Họ và tên học sinh', 'Lớp', 'GV dạy môn ' + norm(subj.name), 'Phòng thi', 'Ghi chú'];
-      const hRow = new TableRow({ tableHeader: true, height: { value: 420, rule: HeightRule.ATLEAST }, children: hh.map((h, i) => new TableCell({ width: { size: hc[i], type: WidthType.DXA }, borders: cb, verticalAlign: VerticalAlign.CENTER, shading: { type: ShadingType.CLEAR, fill: NAVY, color: 'auto' }, children: [P(t(h, { bold: true, color: 'FFFFFF', size: 21 }), { al: C })] })) });
-      const bR = hs.map((x, i) => new TableRow({ cantSplit: true, height: { value: 400, rule: HeightRule.ATLEAST }, children: [String(i + 1), x.name, x.lop, x.gv[k] || (Object.keys(x.gv).length ? '—' : ''), '', ''].map((v, j) => new TableCell({ width: { size: hc[j], type: WidthType.DXA }, borders: cb, verticalAlign: VerticalAlign.CENTER, shading: i % 2 ? { type: ShadingType.CLEAR, fill: 'F5F8FC', color: 'auto' } : undefined, margins: { left: 90, right: 60 }, children: [P(t(v, { size: 23, bold: j === 1 }), { al: j === 1 || j === 3 ? LEFT : C })] })) }));
-      sections.push({ properties: { page: PORT }, children: [header(W_P, 4900), ...titles('DANH SÁCH HỌC SINH HÒA NHẬP' + (ctx.khoi ? ' – KHỐI ' + ctx.khoi : '')), info(W_P, false), spacer(100),
-        new Table({ layout: TableLayoutType.FIXED, width: { size: W_P, type: WidthType.DXA }, columnWidths: hc, rows: [hRow, ...bR] }),
-        P([t('Tổng cộng: ', { bold: true, color: NAVY, size: 23 }), t(hs.length + ' học sinh hòa nhập.', { size: 23 })], { b: 160 }), sign(W_P)] });
-    }
-    return new Document({ creator: ctx.school, title: 'Biên bản coi kiểm tra – ' + SUB, styles: { default: { document: { run: { font: F, size: 22 } } } }, sections });
-  }
-
-  function fileName(ctx, subj) {
-    const base = `Bien ban coi KT ${norm(subj.name)} ${ctx.buoi} ${ctx.dateShort.replace(/\//g, '-')}`;
-    return base.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^A-Za-z0-9 ._-]/g, '').replace(/\s+/g, '_') + '.docx';
-  }
-
-  return { parseHSHN, subjKey, parse, autoAssign, validate, ordered, buildDoc, fileName, fmtShort, fmtLong, DAYS, norm };
-})();
-if (typeof module !== 'undefined') module.exports = BB;
-
-</script>
-<script>
-{
-const $ = id => document.getElementById(id);
-const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const store = { get(k, d) { try { const v = localStorage.getItem('bbct_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('bbct_' + k, JSON.stringify(v)); } catch (e) { } } };
-let data = null, ses = null, list = null, subjects = [], hshn = null;
-
-/* nhớ cài đặt */
-$('school').value = store.get('school', $('school').value);
-$('hall').value = store.get('hall', $('hall').value);
-$('rooms').value = store.get('rooms', 31);
-$('seats').value = store.get('seats', 24);
-['school', 'hall', 'rooms', 'seats'].forEach(id => $(id).addEventListener('change', () => store.set(id, $(id).value)));
-
-function step(n) {
-  document.querySelectorAll('#steps span').forEach((s, i) => s.classList.toggle('on', i < n));
-  for (let i = 2; i <= 5; i++) $('s' + i).classList.toggle('off', i > n);
-}
-
-/* ---- 1. file ---- */
-const drop = $('drop');
-drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
-drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]); });
-$('file').addEventListener('change', e => { if (e.target.files[0]) load(e.target.files[0]); });
-
-async function load(f) {
-  const msg = $('fileMsg');
-  if (typeof XLSX === 'undefined' || typeof BB === 'undefined') { msg.textContent = 'Thư viện đọc Excel chưa tải xong, thầy cô đợi vài giây rồi chọn lại file.'; return; }
-  try {
-    data = BB.parse(new Uint8Array(await f.arrayBuffer()));
-    msg.innerHTML = `<span class="ok">Đã đọc ${data.teachers.length} giáo viên, ${data.sessions.length} buổi kiểm tra.</span> ${esc(f.name)}<br>Nhóm điều hành – trực đề (${data.group.length} người, ô X là trực đề): ${data.group.map(esc).join(', ')}`;
-    $('ky').value = data.ky;
-    const dhs = [...new Set(data.sessions.flatMap(s => s.dh))].sort((a, b) => a.split(' ').pop().localeCompare(b.split(' ').pop(), 'vi'));
-    $('dhSel').innerHTML = '<option value="">— Chọn tên —</option>' + dhs.map(n => `<option>${esc(n)}</option>`).join('');
-    const days = [...new Set(data.sessions.map(s => s.date ? BB.fmtShort(s.date) : ''))].filter(Boolean);
-    $('dateSel').innerHTML = '<option value="">— Tất cả các ngày —</option>' + days.map(d => `<option>${esc(d)}</option>`).join('');
-    const saved = store.get('dh', '');
-    if (saved && dhs.includes(saved)) $('dhSel').value = saved;
-    ses = null; renderSessions(); step(2);
-  } catch (e) { msg.textContent = e.message || 'Không đọc được file.'; data = null; step(1); }
-}
-
-$('hsFile').addEventListener('change', async e => {
-  const f = e.target.files[0]; if (!f) return;
-  try { hshn = BB.parseHSHN(new Uint8Array(await f.arrayBuffer()));
-    const by = {}; hshn.forEach(x => { const k = x.lop.match(/^\d{1,2}/)[0]; by[k] = (by[k] || 0) + 1; });
-    $('hsMsg').innerHTML = `<span class="ok">Đã đọc ${hshn.length} học sinh hòa nhập:</span> ` + Object.keys(by).sort((a, b) => a - b).map(k => `khối ${esc(k)}: ${by[k]} em`).join(', ');
-  } catch (err) { hshn = null; $('hsMsg').textContent = err.message || 'Không đọc được file.'; }
-  if (list) renderOut();
-});
-const hsOf = () => (hshn && ses && ses.khoi) ? hshn.filter(x => x.lop.match(/^\d{1,2}/)[0] === String(ses.khoi)) : [];
-
-/* ---- 2. buổi ---- */
-function renderSessions() {
-  const dh = $('dhSel').value, d = $('dateSel').value;
-  let arr = data.sessions.filter(s => (!dh || s.dh.includes(dh)) && (!d || (s.date && BB.fmtShort(s.date) === d)));
-  $('sesList').innerHTML = arr.length ? arr.map(s => `<button type="button" data-id="${s.id}" aria-pressed="${ses && ses.id === s.id}">
-    <b>${esc(s.thu || '')} ${s.date ? esc(BB.fmtShort(s.date)) : ''}</b>
-    <small>${esc(s.buoi)}${s.khoi ? ' – Khối ' + esc(s.khoi) : ''} · ${s.list.length} giáo viên</small>
-    <span class="dh">Điều hành: ${esc(s.dh.join(', ') || 'chưa ghi')}</span></button>`).join('') : '<p class="hint">Không có buổi nào khớp.</p>';
-  if (arr.length === 1 && (!ses || ses.id !== arr[0].id)) pick(arr[0].id);
-}
-$('dhSel').addEventListener('change', () => { store.set('dh', $('dhSel').value); renderSessions(); });
-$('dateSel').addEventListener('change', renderSessions);
-$('sesList').addEventListener('click', e => { const b = e.target.closest('button'); if (b) pick(+b.dataset.id); });
-
-function pick(id) {
-  ses = data.sessions.find(s => s.id === id);
-  document.querySelectorAll('#sesList button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.id === id));
-  const key = 'subj_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
-  subjects = store.get(key, null) || (subjects.length ? subjects : [{ name: '', time: '' }, { name: '', time: '' }]);
-  renderSubjects(); list = null; step(3);
-}
-
-/* ---- 3. môn ---- */
-function renderSubjects() {
-  $('subjects').innerHTML = subjects.map((s, i) => `<div class="subj">
-    <input aria-label="Môn ${i + 1}" data-i="${i}" data-k="name" value="${esc(s.name)}" placeholder="Ví dụ: Toán">
-    <input aria-label="Giờ làm bài môn ${i + 1}" data-i="${i}" data-k="time" value="${esc(s.time)}" placeholder="7 giờ 15 – 8 giờ 45">
-    <button type="button" class="ghost" data-del="${i}" aria-label="Xóa môn ${i + 1}">✕</button></div>`).join('');
-}
-function saveSubj() { if (ses) store.set('subj_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi, subjects); }
-$('subjects').addEventListener('input', e => { const t = e.target; if (t.dataset.k) { subjects[+t.dataset.i][t.dataset.k] = t.value; saveSubj(); if (list) renderOut(); } });
-$('subjects').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (b && subjects.length > 1) { subjects.splice(+b.dataset.del, 1); renderSubjects(); saveSubj(); if (list) renderOut(); } });
-$('addSubj').addEventListener('click', () => { subjects.push({ name: '', time: '' }); renderSubjects(); saveSubj(); });
-
-const hallways = () => $('hall').value.split('\n').map(s => s.trim()).filter(Boolean);
-const nRooms = () => Math.max(1, +$('rooms').value || 1);
-function doAssign() {
-  const subj = subjects.filter(s => s.name.trim());
-  if (!subj.length) { $('subjects').querySelector('input').focus(); alertMsg('Thầy cô nhập ít nhất một môn thi.'); return; }
-  list = BB.autoAssign(ses, { subjects: subj, extraTrucDe: 0, rooms: nRooms(), hallways: hallways() });
-  renderTable(); renderOut(); step(5);
-}
-function alertMsg(m) { $('warn').textContent = m; }
-$('assignBtn').addEventListener('click', doAssign);
-$('reassign').addEventListener('click', doAssign);
-
-/* ---- 4. bảng ---- */
-function options() {
-  const subj = subjects.filter(s => s.name.trim());
-  const o = ['ĐH-GS', ...subj.map(s => 'Trực đề ' + BB.subjKey(s.name)), 'Trực đề'];
-  for (let i = 1; i <= nRooms(); i++) o.push('P.' + i);
-  return [...o, ...hallways(), 'Văn phòng', 'Dự phòng', 'Coi phòng HSHN'];
-}
-function renderTable() {
-  const opts = options();
-  const rows = BB.ordered(list);
-  const G = ['Điều hành – trực đề', 'Coi kiểm tra tại phòng', 'Hành lang – văn phòng – khác'];
-  let lg = -1, html = '';
-  rows.forEach((t, i) => {
-    const g = /^ĐH|^Trực đề/.test(t.task) ? 0 : /^P\.\d+$/.test(t.task) ? 1 : 2;
-    if (g !== lg) { html += `<tr class="g"><td colspan="5">${G[g]}</td></tr>`; lg = g; }
-    const o = opts.includes(t.task) ? opts : [t.task, ...opts];
-    html += `<tr><td>${i + 1}</td><td>${esc(t.name)}</td><td>${esc(t.to)}</td><td>${esc(t.v)}</td><td><select data-idx="${t.idx}" aria-label="Nhiệm vụ của ${esc(t.name)}">${o.map(x => `<option${x === t.task ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></td></tr>`;
-  });
-  $('pcTable').tBodies[0].innerHTML = html;
-  const w = BB.validate(list, nRooms());
-  const box = $('warn'); box.classList.toggle('good', !w.length);
-  box.innerHTML = w.length ? w.map(esc).join('<br>') : `Đủ ${nRooms()} phòng, mỗi phòng một giáo viên. ${list.length} giáo viên đã có nhiệm vụ.`;
-}
-$('pcTable').addEventListener('change', e => { const s = e.target.closest('select'); if (!s) return; list.find(t => t.idx === +s.dataset.idx).task = s.value; renderTable(); });
-
-/* ---- 5. xuất ---- */
-function ctx() {
-  const raw = $('siso').value.match(/\d+/g) || []; const siSo = {};
-  if (raw.length === 1) for (let i = 1; i <= nRooms(); i++) siSo[i] = raw[0]; else raw.forEach((v, i) => siSo[i + 1] = v);
-  return { school: $('school').value.trim() || 'Trường THPT', ky: $('ky').value.trim(), buoi: ses.buoi, thu: ses.thu || (ses.date ? BB.DAYS[ses.date.getDay()] : ''),
-    dateShort: ses.date ? BB.fmtShort(ses.date) : '', dateLong: ses.date ? BB.fmtLong(ses.date) : '', khoi: ses.khoi, dh: ses.dh[0] || '', list, rooms: nRooms(), seats: +$('seats').value || 24, siSo, hshn: hsOf() };
-}
-function renderOut() {
-  const subj = subjects.filter(s => s.name.trim());
-  $('outList').innerHTML = subj.map((s, i) => `<div class="card"><b>${esc(s.name.trim().toUpperCase())}</b><small>${esc(s.time || 'Chưa nhập giờ')} · ${hsOf().length ? '6 trang, kèm ' + hsOf().length + ' HS hòa nhập' : '5 trang'}</small><button type="button" data-out="${i}">Tải file Word</button></div>`).join('');
-  $('zipBtn').disabled = subj.length < 2;
-}
-let dl = null;
-(async () => { try { dl = await window.claude?.use?.('downloads'); } catch (e) { dl = null; } })();
-async function save(filename, blob) {
-  const m = $('dlMsg');
-  if (!dl) {
-    try { const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
-      m.textContent = 'Đã tạo file: ' + filename + '. Nếu trình duyệt không tải về, thầy cô đăng nhập claude.ai rồi mở lại trang này.'; } catch (e) { m.textContent = 'Trình duyệt chặn tải file ở chế độ xem này.'; }
-    return; }
-  try { await dl.save({ filename, data: blob }); m.textContent = 'Đã tải: ' + filename; }
-  catch (e) { m.textContent = e && e.code === 'declined' ? 'Đã hủy tải.' : 'Chưa tải được (' + ((e && e.code) || 'lỗi') + '). Thầy cô thử lại.'; }
-}
-async function makeBlob(s) { return docx.Packer.toBlob(BB.buildDoc(ctx(), s)); }
-$('outList').addEventListener('click', async e => {
-  const b = e.target.closest('[data-out]'); if (!b) return;
-  const s = subjects.filter(x => x.name.trim())[+b.dataset.out];
-  if (BB.validate(list, nRooms()).length) $('dlMsg').textContent = 'Lưu ý: phân công còn chỗ chưa ổn (xem mục 4).';
-  b.disabled = true; b.textContent = 'Đang tạo…';
-  try { await save(BB.fileName(ctx(), s), await makeBlob(s)); } finally { b.disabled = false; b.textContent = 'Tải file Word'; }
-});
-$('zipBtn').addEventListener('click', async () => {
-  const b = $('zipBtn'); b.disabled = true; b.textContent = 'Đang tạo…';
-  try {
-    const z = new JSZip(); const c = ctx();
-    for (const s of subjects.filter(x => x.name.trim())) z.file(BB.fileName(c, s), await makeBlob(s));
-    await save(`Bien_ban_coi_KT_${c.buoi}_${c.dateShort.replace(/\//g, '-')}.zip`.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd'), await z.generateAsync({ type: 'blob' }));
-  } finally { b.disabled = false; b.textContent = 'Tải tất cả các môn (.zip)'; }
-});
-['rooms', 'hall'].forEach(id => $(id).addEventListener('change', () => { if (list) renderTable(); }));
-}
-</script>
+<script src="assets/vendor/xlsx.full.min.js" defer></script>
+<script src="assets/vendor/docx.iife.js" defer></script>
+<script src="assets/vendor/jszip.min.js" defer></script>
+<script src="assets/js/core.js" defer></script>
+<script src="assets/js/app.js" defer></script>
 </body>
 </html>
