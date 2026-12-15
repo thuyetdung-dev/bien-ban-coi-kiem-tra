@@ -33,6 +33,11 @@
         localStorage.setItem('bbct_' + k, JSON.stringify(v));
       } catch (e) {}
     },
+    del(k) {
+      try {
+        localStorage.removeItem('bbct_' + k);
+      } catch (e) {}
+    },
     clear() {
       try {
         Object.keys(localStorage)
@@ -157,8 +162,24 @@
     if (f) loadPcct(f);
   });
   $('fileAgain').addEventListener('click', () => $('file').click());
+  $('fileBuiltin').addEventListener('click', () => loadBuiltin(false));
 
-  async function loadPcct(f) {
+  /* Danh sách phân công có sẵn trên trang: mở trang là dùng được, không cần tải file.
+     Muốn dùng bản khác thì "Chọn file khác". */
+  const BUILTIN = { url: 'du-lieu/PCCT_CK1_2026-2027.xlsx', name: 'Phân công coi kiểm tra cuối kỳ I, năm học 2026–2027' };
+  async function loadBuiltin(quiet) {
+    try {
+      const res = await fetch(BUILTIN.url, { cache: 'no-cache' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const f = new File([await res.arrayBuffer()], 'PCCT_CK1_2026-2027.xlsx');
+      await loadPcct(f, { builtin: true, quiet });
+    } catch (e) {
+      if (!quiet) $('fileMsg').innerHTML = alertHtml('err', 'Không mở được danh sách có sẵn.', '<p>Thầy cô kiểm tra mạng rồi thử lại, hoặc chọn file Excel trên máy.</p>');
+    }
+  }
+
+  async function loadPcct(f, opt) {
+    opt = opt || {};
     const msg = $('fileMsg');
     msg.innerHTML = '';
     const miss = libsReady();
@@ -173,11 +194,12 @@
       state.data = data;
       state.ses = null;
       state.list = null;
-      showFileInfo(f, data);
+      showFileInfo(f, data, !!opt.builtin);
       fillFilters(data);
       renderSessions();
       if (!state.ses) step(2);
-      if (window.matchMedia('(max-width: 820px)').matches || !state.ses) scrollTo('s2');
+      if (!opt.quiet && (window.matchMedia('(max-width: 820px)').matches || !state.ses)) scrollTo('s2');
+      if (!opt.quiet) toast(opt.builtin ? 'Đang dùng danh sách phân công có sẵn.' : `Đã đọc file ${f.name}.`);
     } catch (err) {
       msg.innerHTML = errorHtml(err, 'Không đọc được file phân công.');
       if (!state.data) step(1);
@@ -186,10 +208,12 @@
     }
   }
 
-  function showFileInfo(f, data) {
+  function showFileInfo(f, data, builtin) {
     $('drop').hidden = true;
     $('fileBox').hidden = false;
-    $('fileName').textContent = f.name;
+    $('fileName').textContent = builtin ? BUILTIN.name : f.name;
+    $('fileNote').hidden = !builtin;
+    $('fileBuiltin').hidden = builtin;
     const nDh = new Set(data.sessions.flatMap(s => s.dh)).size;
     $('fileStats').textContent = `${data.teachers.length} giáo viên · ${data.sessions.length} buổi kiểm tra · ${nDh} người điều hành`;
     $('ky').value = data.ky;
@@ -221,9 +245,10 @@
   $('hsAgain').addEventListener('click', () => $('hsFile').click());
   $('hsClear').addEventListener('click', () => {
     state.hshn = null;
+    store.del('hshn');
     $('hsMsg').innerHTML = '';
     showHsBox(null);
-    toast('Đã bỏ file học sinh hòa nhập.');
+    toast('Đã xóa file học sinh hòa nhập khỏi máy này.');
     $('hsFile').focus();
     if (state.list) renderOut();
   });
@@ -237,26 +262,47 @@
     try {
       checkExcelFile(f);
       state.hshn = BB.parseHSHN(await readFile(f));
-      const by = {};
-      state.hshn.forEach(x => {
-        const k = khoiOf(x);
-        by[k] = (by[k] || 0) + 1;
-      });
-      const parts = Object.keys(by)
-        .sort((a, b) => a - b)
-        .map(k => `khối ${esc(k)}: ${by[k]} em`)
-        .join(' · ');
+      // Nhớ trên trình duyệt của máy này (không gửi đi đâu) để lần sau mở trang là có sẵn
+      const at = new Date().toISOString();
+      store.set('hshn', { name: f.name, at, list: state.hshn });
       msg.innerHTML = '';
       showHsBox(f);
-      $('hsStats').innerHTML = `${state.hshn.length} học sinh hòa nhập` + (parts ? ` · ${parts}` : '');
+      hsStatsText(at);
+      toast('Đã lưu file học sinh hòa nhập trên máy này.');
     } catch (err) {
       state.hshn = null;
+      store.del('hshn');
       showHsBox(null);
       msg.innerHTML = errorHtml(err, 'Không đọc được danh sách học sinh hòa nhập.');
     }
     if (state.list) renderOut();
   }
   const khoiOf = x => (String(x.lop).match(/^\d{1,2}/) || [''])[0];
+  function hsStatsText(at) {
+    const by = {};
+    state.hshn.forEach(x => {
+      const k = khoiOf(x);
+      by[k] = (by[k] || 0) + 1;
+    });
+    const parts = Object.keys(by)
+      .sort((a, b) => a - b)
+      .map(k => `khối ${esc(k)}: ${by[k]} em`)
+      .join(' · ');
+    const d = at ? new Date(at) : null;
+    const when = d && !isNaN(d) ? ` · lưu trên máy này ngày ${BB.fmtShort(d)}` : '';
+    $('hsStats').innerHTML = `${state.hshn.length} học sinh hòa nhập` + (parts ? ` · ${parts}` : '') + when;
+  }
+  function restoreHs() {
+    const s = store.get('hshn', null);
+    if (!s || !Array.isArray(s.list) || !s.list.length) return;
+    state.hshn = s.list.filter(x => x && x.name && x.lop).map(x => ({ name: String(x.name), lop: String(x.lop), gv: x.gv && typeof x.gv === 'object' ? x.gv : {} }));
+    if (!state.hshn.length) {
+      state.hshn = null;
+      return;
+    }
+    showHsBox({ name: String(s.name || 'Danh sách học sinh hòa nhập') });
+    hsStatsText(s.at);
+  }
   const hsOfSession = () => (state.hshn && state.ses && state.ses.khoi ? state.hshn.filter(x => khoiOf(x) === String(state.ses.khoi)) : []);
 
   /* =========================================================
@@ -1269,7 +1315,7 @@
     store.set('theme', root.dataset.theme);
   });
   $('resetBtn').addEventListener('click', () => {
-    if (!confirm('Xóa tên trường, vị trí hành lang, số phòng, môn thi đã nhớ trên trình duyệt này?')) return;
+    if (!confirm('Xóa tên trường, vị trí hành lang, số phòng, môn thi và file học sinh hòa nhập đã nhớ trên trình duyệt này?')) return;
     store.clear();
     location.reload();
   });
@@ -1281,5 +1327,8 @@
   if (miss.length) {
     $('libErr').innerHTML = `${ICON_WARN}<div><b>Trang chưa tải đủ thành phần (${esc(miss.join(', '))}).</b><p>Thầy cô kiểm tra mạng rồi tải lại trang (F5).</p></div>`;
     $('libErr').hidden = false;
+  } else {
+    restoreHs();
+    loadBuiltin(true);
   }
 })();

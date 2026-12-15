@@ -204,7 +204,7 @@ input[aria-invalid='true'] { border-color: var(--danger); }
 .filebox { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border: 1px solid var(--line); background: var(--ok-soft); border-radius: var(--radius); padding: 14px 16px; }
 .filebox-main { display: flex; gap: 12px; align-items: center; }
 .filebox-main svg { width: 30px; height: 30px; color: var(--ok); }
-.filebox b { display: block; word-break: break-all; }
+.filebox b { display: block; overflow-wrap: anywhere; }
 .filebox span { color: var(--ink-2); font-size: 14px; }
 .filebox-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 #hsBox { margin-top: 12px; }
@@ -400,3 +400,6 @@ table.pc td.to-sub .to-in { min-height: 36px; padding: 4px 8px; width: 100%; min
 .hv-chk input { width: 20px; height: 20px; min-height: 0; accent-color: var(--primary); flex: none; }
 .hv-box .help { margin-top: 4px; color: var(--ink-2); }
 table.pc td.task .hv { display: block; margin-top: 3px; font-size: 13px; font-weight: 600; color: var(--primary); }
+
+.hs-note { margin: 8px 0 0; }
+#fileNote { margin: 8px 0 0; }
