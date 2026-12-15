@@ -395,3 +395,8 @@ table.pc td.to-sub .to-in { min-height: 36px; padding: 4px 8px; width: 100%; min
   table.pc td.thay::before { display: block; }
 }
 #sisoVangBar { scroll-margin-top: 90px; }
+.hv-box { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--primary-soft, #e6ecf5); }
+.hv-chk { display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer; }
+.hv-chk input { width: 20px; height: 20px; min-height: 0; accent-color: var(--primary); flex: none; }
+.hv-box .help { margin-top: 4px; color: var(--ink-2); }
+table.pc td.task .hv { display: block; margin-top: 3px; font-size: 13px; font-weight: 600; color: var(--primary); }

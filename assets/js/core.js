@@ -340,6 +340,20 @@ var BB = (function () {
     return list;
   }
 
+  // Hoán vị phòng coi giữa các môn trong cùng một buổi.
+  // Xếp giám thị coi phòng theo số phòng; môn thứ s (0 = môn đầu) dời mỗi người đi s × d phòng theo vòng tròn,
+  // với d = số phòng ÷ số môn (làm tròn xuống). Vì vậy không ai coi lại phòng đã coi ở môn khác trong buổi.
+  const hvStep = (R, S) => (R >= S ? Math.floor(R / S) : 1);
+  function rotateRooms(list, s, S) {
+    const rt = list.filter(t => /^P\.\d+$/.test(t.task)).sort((a, b) => +a.task.slice(2) - +b.task.slice(2));
+    const R = rt.length;
+    if (!s || S < 2 || R < 2) return list.map(t => ({ ...t }));
+    const off = (s * hvStep(R, S)) % R;
+    const rooms = rt.map(t => t.task);
+    const m = new Map(rt.map((t, j) => [t, rooms[(j + off) % R]]));
+    return list.map(t => (m.has(t) ? { ...t, task: m.get(t) } : { ...t }));
+  }
+
   function validate(list, rooms) {
     const w = [];
     const seen = {};
@@ -1395,6 +1409,8 @@ var BB = (function () {
     parseRoster,
     autoAssign,
     validate,
+    rotateRooms,
+    hvStep,
     ordered,
     groupOf,
     buildDoc,
