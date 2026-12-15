@@ -31,7 +31,10 @@
     set(k, v) {
       try {
         localStorage.setItem('bbct_' + k, JSON.stringify(v));
-      } catch (e) {}
+        return true;
+      } catch (e) {
+        return false;
+      }
     },
     del(k) {
       try {
@@ -109,14 +112,32 @@
   }
 
   /* ---------- Các bước ---------- */
-  function step(n) {
-    document.querySelectorAll('#stepper li').forEach((li, i) => {
-      li.classList.toggle('on', i < n);
-      li.classList.toggle('done', i < n - 1);
+  let availableStep = 1;
+  const stepper = $('stepper');
+  function step(available, current = available) {
+    availableStep = available;
+    stepper.querySelectorAll('button').forEach((button, index) => {
+      const n = index + 1;
+      button.disabled = n > available;
+      button.parentElement.classList.toggle('done', n < available);
+      if (n === current) button.setAttribute('aria-current', 'step');
+      else button.removeAttribute('aria-current');
     });
-    for (let i = 2; i <= 5; i++) $('s' + i).classList.toggle('locked', i > n);
+    for (let i = 2; i <= 5; i++) $('s' + i).classList.toggle('locked', i > available);
   }
-  const scrollTo = id => requestAnimationFrame(() => $(id).scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  const scrollTo = id => requestAnimationFrame(() => $(id).scrollIntoView({ block: 'start' }));
+  function goToStep(n) {
+    step(availableStep, n);
+    const title = $('s' + n + 't');
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
+    scrollTo('s' + n);
+  }
+  stepper.addEventListener('click', e => {
+    const button = e.target.closest('button[data-step]');
+    if (button && !button.disabled) goToStep(+button.dataset.step);
+  });
+  $('reviewBtn').addEventListener('click', () => goToStep(5));
 
   /* ---------- Thư viện ---------- */
   function libsReady() {
@@ -167,19 +188,21 @@
   /* Danh sách phân công có sẵn trên trang: mở trang là dùng được, không cần tải file.
      Muốn dùng bản khác thì "Chọn file khác". */
   const BUILTIN = { url: 'du-lieu/PCCT_CK1_2026-2027.xlsx', name: 'Phân công coi kiểm tra cuối kỳ I, năm học 2026–2027' };
+  let pcctRequest = 0;
   async function loadBuiltin(quiet) {
+    const request = ++pcctRequest;
     try {
       const res = await fetch(BUILTIN.url, { cache: 'no-cache' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const f = new File([await res.arrayBuffer()], 'PCCT_CK1_2026-2027.xlsx');
-      await loadPcct(f, { builtin: true, quiet });
+      if (request === pcctRequest) await loadPcct(f, { builtin: true, quiet, request });
     } catch (e) {
-      if (!quiet) $('fileMsg').innerHTML = alertHtml('err', 'Không mở được danh sách có sẵn.', '<p>Thầy cô kiểm tra mạng rồi thử lại, hoặc chọn file Excel trên máy.</p>');
+      if (!quiet && request === pcctRequest) $('fileMsg').innerHTML = alertHtml('err', 'Không mở được danh sách có sẵn.', '<p>Thầy cô kiểm tra mạng rồi thử lại, hoặc chọn file Excel trên máy.</p>');
     }
   }
 
-  async function loadPcct(f, opt) {
-    opt = opt || {};
+  async function loadPcct(f, opt = {}) {
+    const request = opt.request || ++pcctRequest;
     const msg = $('fileMsg');
     msg.innerHTML = '';
     const miss = libsReady();
@@ -190,21 +213,26 @@
     drop.classList.add('busy');
     try {
       checkExcelFile(f);
-      const data = BB.parse(await readFile(f));
+      const bytes = await readFile(f);
+      if (request !== pcctRequest) return;
+      const data = BB.parse(bytes);
       state.data = data;
       state.ses = null;
       state.list = null;
+      $('sessionSummary').hidden = true;
+      $('dlMsg').replaceChildren();
       showFileInfo(f, data, !!opt.builtin);
       fillFilters(data);
       renderSessions();
       if (!state.ses) step(2);
-      if (!opt.quiet && (window.matchMedia('(max-width: 820px)').matches || !state.ses)) scrollTo('s2');
+      if (!opt.quiet && (window.matchMedia('(max-width: 820px)').matches || !state.ses)) goToStep(2);
       if (!opt.quiet) toast(opt.builtin ? 'Đang dùng danh sách phân công có sẵn.' : `Đã đọc file ${f.name}.`);
     } catch (err) {
+      if (request !== pcctRequest) return;
       msg.innerHTML = errorHtml(err, 'Không đọc được file phân công.');
       if (!state.data) step(1);
     } finally {
-      drop.classList.remove('busy');
+      if (request === pcctRequest) drop.classList.remove('busy');
     }
   }
 
@@ -243,7 +271,9 @@
     if (on) $('hsName').textContent = f.name;
   }
   $('hsAgain').addEventListener('click', () => $('hsFile').click());
+  let hsRequest = 0;
   $('hsClear').addEventListener('click', () => {
+    hsRequest++;
     state.hshn = null;
     store.del('hshn');
     $('hsMsg').innerHTML = '';
@@ -254,6 +284,7 @@
   });
 
   async function loadHs(f) {
+    const request = ++hsRequest;
     const msg = $('hsMsg');
     if (libsReady().length) {
       msg.innerHTML = alertHtml('err', 'Trang chưa tải xong.', '<p>Thầy cô đợi vài giây rồi chọn lại file.</p>');
@@ -261,18 +292,18 @@
     }
     try {
       checkExcelFile(f);
-      state.hshn = BB.parseHSHN(await readFile(f));
+      const bytes = await readFile(f);
+      if (request !== hsRequest) return;
+      state.hshn = BB.parseHSHN(bytes);
       // Nhớ trên trình duyệt của máy này (không gửi đi đâu) để lần sau mở trang là có sẵn
       const at = new Date().toISOString();
-      store.set('hshn', { name: f.name, at, list: state.hshn });
-      msg.innerHTML = '';
+      const saved = store.set('hshn', { name: f.name, at, list: state.hshn });
+      msg.innerHTML = saved ? '' : alertHtml('warn', 'Đã đọc danh sách, nhưng trình duyệt chưa lưu được.', '<p>Danh sách mới dùng được trong lần mở trang này.</p>');
       showHsBox(f);
-      hsStatsText(at);
-      toast('Đã lưu file học sinh hòa nhập trên máy này.');
+      hsStatsText(saved ? at : null);
+      if (saved) toast('Đã lưu file học sinh hòa nhập trên máy này.');
     } catch (err) {
-      state.hshn = null;
-      store.del('hshn');
-      showHsBox(null);
+      if (request !== hsRequest) return;
       msg.innerHTML = errorHtml(err, 'Không đọc được danh sách học sinh hòa nhập.');
     }
     if (state.list) renderOut();
@@ -325,7 +356,7 @@
     $('sesList').innerHTML = arr.length
       ? arr
           .map(
-            s => `<button type="button" class="ses" role="listitem" data-id="${s.id}" aria-pressed="${!!(state.ses && state.ses.id === s.id)}">
+            s => `<button type="button" class="ses" data-id="${s.id}" aria-pressed="${!!(state.ses && state.ses.id === s.id)}">
       <span class="d">${esc(s.thu || (s.date ? BB.DAYS[s.date.getDay()] : ''))}${s.date ? ', ' + esc(BB.fmtShort(s.date)) : ''}</span>
       <span class="m">Buổi ${esc(s.buoi.toLowerCase())}${s.khoi ? ' · <span class="k">Khối ' + esc(s.khoi) + '</span>' : ''} · ${s.list.length} giáo viên</span>
       <span class="dh">Điều hành: ${esc(s.dh.join(', ') || 'chưa ghi')}</span></button>`,
@@ -344,14 +375,23 @@
     if (b) pick(+b.dataset.id, true);
   });
 
-  const subjKeyOf = ses => 'subj_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
-  const pinKeyOf = ses => 'pin_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
-  const tkKeyOf = ses => 'tk_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
-  const hdKeyOf = ses => 'hd_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
-  const vangKeyOf = ses => 'vang_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
+  const sessionKey = ses => ses.date ? BB.fmtShort(ses.date) + ses.buoi : 'khong-ngay_' + ses.id + '_' + ses.buoi;
+  const subjKeyOf = ses => 'subj_' + sessionKey(ses);
+  const pinKeyOf = ses => 'pin_' + sessionKey(ses);
+  const tkKeyOf = ses => 'tk_' + sessionKey(ses);
+  const hdKeyOf = ses => 'hd_' + sessionKey(ses);
+  const vangKeyOf = ses => 'vang_' + sessionKey(ses);
   function pick(id, byUser) {
+    if (state.ses?.id === id) {
+      if (byUser) goToStep(3);
+      return;
+    }
     state.ses = state.data.sessions.find(s => s.id === id);
     if (!state.ses) return;
+    $('sessionSummary').textContent = state.ses.label.trim().replace(/^–\s*/, '');
+    $('sessionSummary').hidden = false;
+    $('rosterMsg').replaceChildren();
+    $('dlMsg').replaceChildren();
     document.querySelectorAll('#sesList .ses').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.id === id)));
     const saved = store.get(subjKeyOf(state.ses), null);
     state.subjects = Array.isArray(saved) && saved.length ? saved : state.subjects.length ? state.subjects.map(s => ({ ...s })) : [{ name: '', time: '' }, { name: '', time: '' }];
@@ -374,7 +414,7 @@
     tkHelp();
     $('s3Err').hidden = true;
     step(3);
-    if (byUser) scrollTo('s3');
+    if (byUser) goToStep(3);
   }
 
   /* =========================================================
@@ -429,21 +469,38 @@
   const nRooms = () => clampInt($('rooms').value, 1, 80, 31);
   const nSeats = () => clampInt($('seats').value, 4, 48, 24);
 
+  function checkSubjects(subjects) {
+    const keys = new Set();
+    let message = subjects.length ? '' : 'Nhập ít nhất một môn thi.';
+    for (const subject of subjects) {
+      const key = BB.subjKey(subject.name).toLocaleLowerCase('vi');
+      if (keys.has(key)) {
+        message = `Môn “${subject.name.trim()}” đã có trong buổi thi. Mỗi môn chỉ nhập một lần để lưu đúng danh sách vắng và xuất đúng tệp Word.`;
+        break;
+      }
+      keys.add(key);
+    }
+    const box = $('s3Err');
+    box.hidden = !message;
+    box.innerHTML = message ? `${ICON_WARN}<b>${esc(message)}</b>` : '';
+    return !message;
+  }
+
   function doAssign(quiet) {
     const subj = namedSubjects();
-    if (!subj.length) {
-      const box = $('s3Err');
-      box.innerHTML = `${ICON_WARN}<div><b>Thầy cô nhập ít nhất một môn thi.</b><p>Ví dụ: Toán, giờ làm bài 7 giờ 30 – 9 giờ 00.</p></div>`;
-      box.hidden = false;
-      $('subjects').querySelector('input').focus();
-      return;
+    if (!checkSubjects(subj)) {
+      goToStep(3);
+      $('subjects').querySelector('input').focus({ preventScroll: true });
+      return false;
     }
-    $('s3Err').hidden = true;
     state.list = BB.autoAssign(state.ses, { subjects: subj, extraTrucDe: 0, rooms: nRooms(), hallways: hallways(), pins: state.pins });
     renderTable();
     renderOut();
-    step(5);
-    if (quiet !== true) scrollTo('s4');
+    if (quiet !== true) {
+      step(5, 4);
+      goToStep(4);
+    }
+    return true;
   }
   $('assignBtn').addEventListener('click', () => doAssign());
 
@@ -488,16 +545,14 @@
     renderPins();
     const again = $('pinList').querySelector(`button[data-pin="${k}"][data-name="${CSS.escape(name)}"]`);
     if (again) again.focus();
-    if (state.list) {
-      doAssign(true);
+    if (state.list && doAssign(true)) {
       toast(state.pins[name] ? `${name}: ${k === 'HL' ? 'gác hành lang' : 'văn phòng'}. Đã phân công lại.` : `Đã bỏ chọn ${name}. Đã phân công lại.`);
     }
   });
   $('hall').addEventListener('change', renderPins);
   $('rooms').addEventListener('change', renderPins);
   $('reassign').addEventListener('click', () => {
-    doAssign(true);
-    toast('Đã phân công lại từ đầu.');
+    if (doAssign(true)) toast('Đã phân công lại từ đầu.');
   });
 
   /* =========================================================
@@ -538,6 +593,7 @@
     fillThayList();
     renderStats();
     renderHv();
+    tkHelp();
   }
 
   /* ---------- Hoán vị phòng coi giữa các môn trong cùng buổi ---------- */
@@ -815,7 +871,7 @@
   });
   /* ---------- Thư ký buổi thi (người ghi biên bản) và thư ký hội đồng thi ---------- */
   function tkHelp() {
-    const dh = state.ses && state.ses.dh[0] ? (state.thay[state.ses.dh[0]] || { name: state.ses.dh[0] }).name : '';
+    const dh = state.list ? listForWord().find(t => t.task === 'ĐH-GS')?.name || '' : state.ses?.dh[0] || '';
     $('tkHelp').textContent = state.tk
       ? `Biên bản ghi Người ghi biên bản: ${state.tk}. Xóa tên để chừa chỗ ghi tay.`
       : 'Gõ hoặc chọn tên; tên này in dưới chỗ ký Người ghi biên bản.';
@@ -870,7 +926,7 @@
      Bước 5 – xuất biên bản
      ========================================================= */
   /* ---------- Sĩ số: mỗi phòng một ô ---------- */
-  const sisoKeyOf = ses => 'siso_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
+  const sisoKeyOf = ses => 'siso_' + sessionKey(ses);
   const sisoKhoiKey = ses => 'sisoK_' + (ses && ses.khoi ? ses.khoi : '');
   function loadSiSo() {
     let m = state.ses ? store.get(sisoKeyOf(state.ses), null) : null;
@@ -1071,10 +1127,13 @@
     $('rosterMsg').innerHTML = '';
     toast('Đã xóa sĩ số các phòng.');
   });
+  let rosterRequest = 0;
   $('rosterFile').addEventListener('change', async e => {
     const f = e.target.files[0];
     e.target.value = '';
     if (!f) return;
+    const request = ++rosterRequest;
+    const session = state.ses;
     const msg = $('rosterMsg');
     if (libsReady().length) {
       msg.innerHTML = alertHtml('err', 'Trang chưa tải xong.', '<p>Thầy cô đợi vài giây rồi chọn lại file.</p>');
@@ -1082,7 +1141,9 @@
     }
     try {
       checkExcelFile(f);
-      const res = BB.parseRoster(await readFile(f));
+      const bytes = await readFile(f);
+      if (request !== rosterRequest || session !== state.ses) return;
+      const res = BB.parseRoster(bytes);
       const map = {};
       res.rooms.forEach(r => (map[r.p] = String(r.n)));
       fillSiSo(map);
@@ -1096,7 +1157,7 @@
         `<p>${esc(f.name)}</p>` + notes.map(x => `<p>${esc(x)}</p>`).join(''),
       );
     } catch (err) {
-      msg.innerHTML = errorHtml(err, 'Không đọc được file danh sách thí sinh.');
+      if (request === rosterRequest && session === state.ses) msg.innerHTML = errorHtml(err, 'Không đọc được file danh sách thí sinh.');
     }
   });
   // Danh sách đưa vào biên bản: ai có người gác thay thì ghi tên người gác, kèm "(thay …)"
@@ -1109,6 +1170,7 @@
 
   function buildCtx() {
     const s = state.ses;
+    const list = listForWord();
     return {
       school: $('school').value.trim() || 'Trường THPT',
       ky: $('ky').value.trim(),
@@ -1117,8 +1179,8 @@
       dateShort: s.date ? BB.fmtShort(s.date) : '',
       dateLong: s.date ? BB.fmtLong(s.date) : '',
       khoi: s.khoi,
-      dh: s.dh[0] ? (state.thay[s.dh[0]] || { name: s.dh[0] }).name : '',
-      list: listForWord(),
+      dh: list.find(t => t.task === 'ĐH-GS')?.name || '',
+      list,
       rooms: nRooms(),
       seats: nSeats(),
       seatMode: seatMode(),
@@ -1145,7 +1207,7 @@
           )
           .join('')
       : '<p class="empty">Chưa có môn thi. Thầy cô nhập môn ở bước 3.</p>';
-    $('zipBtn').disabled = subj.length < 2;
+    $('zipBtn').disabled = subj.length < 2 || $('zipBtn').classList.contains('busy');
     $('zipBtn').title = subj.length < 2 ? 'Cần ít nhất 2 môn để tải chung một file .zip' : '';
   }
 
@@ -1214,14 +1276,16 @@
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
   // Môn thứ hai trở đi: nếu bật hoán vị thì giám thị coi phòng khác môn trước
-  const ctxFor = (ctx, s) => {
-    const subj = namedSubjects(),
-      i = subj.indexOf(s);
-    return hvActive() && i > 0 ? { ...ctx, list: BB.rotateRooms(ctx.list, i, subj.length) } : ctx;
+  const makeBlob = (ctx, subject, index, count, rotate) => {
+    const docCtx = rotate && index > 0 ? { ...ctx, list: BB.rotateRooms(ctx.list, index, count) } : ctx;
+    return docx.Packer.toBlob(BB.buildDoc(docCtx, subject));
   };
-  const makeBlob = (ctx, s) => docx.Packer.toBlob(BB.buildDoc(ctxFor(ctx, s), s));
 
-  function beforeExport() {
+  function beforeExport(subjects) {
+    if (!state.list || !checkSubjects(subjects)) {
+      goToStep(3);
+      return false;
+    }
     const miss = libsReady();
     if (miss.length) {
       toast('Trang chưa tải xong thư viện ' + miss.join(', ') + '. Thầy cô tải lại trang (F5).', 'err');
@@ -1241,14 +1305,16 @@
 
   $('outList').addEventListener('click', async e => {
     const b = e.target.closest('[data-out]');
-    if (!b || !beforeExport()) return;
-    const s = namedSubjects()[+b.dataset.out];
+    const subjects = namedSubjects();
+    if (!b || !beforeExport(subjects)) return;
+    const index = +b.dataset.out;
+    const s = subjects[index];
     if (!s) return;
     setBusy(b, true);
     try {
       const ctx = buildCtx();
       const name = BB.fileName(ctx, s);
-      download(name, await makeBlob(ctx, s));
+      download(name, await makeBlob(ctx, s, index, subjects.length, hvIsOn()));
       exportDone('Đã tạo file ' + name);
     } catch (err) {
       exportFail(err);
@@ -1259,19 +1325,29 @@
 
   $('zipBtn').addEventListener('click', async () => {
     const b = $('zipBtn');
-    if (!beforeExport()) return;
+    const subjects = namedSubjects();
+    if (subjects.length < 2 || !beforeExport(subjects)) return;
+    const rotate = hvIsOn();
     setBusy(b, true, 'Đang nén…');
     try {
       const ctx = buildCtx();
       const z = new JSZip();
-      for (const s of namedSubjects()) z.file(BB.fileName(ctx, s), await makeBlob(ctx, s));
+      const used = new Set();
+      for (const [index, subject] of subjects.entries()) {
+        const base = BB.fileName(ctx, subject).slice(0, -5);
+        let name = base + '.docx';
+        for (let suffix = 2; used.has(name.toLowerCase()); suffix++) name = `${base} (${suffix}).docx`;
+        used.add(name.toLowerCase());
+        z.file(name, await makeBlob(ctx, subject, index, subjects.length, rotate));
+      }
       const name = BB.zipName(ctx);
       download(name, await z.generateAsync({ type: 'blob' }));
-      exportDone(`Đã tạo file ${name} (${namedSubjects().length} môn)`);
+      exportDone(`Đã tạo file ${name} (${subjects.length} môn)`);
     } catch (err) {
       exportFail(err);
     } finally {
       setBusy(b, false);
+      b.disabled = namedSubjects().length < 2;
     }
   });
 

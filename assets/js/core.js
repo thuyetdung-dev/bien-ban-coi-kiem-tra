@@ -48,7 +48,11 @@ var BB = (function () {
     }
     if (typeof v === 'string') {
       const m = v.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
-      if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+      if (m) {
+        const day = Number(m[1]), month = Number(m[2]), year = Number(m[3]);
+        const date = new Date(year, month - 1, day);
+        if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) return date;
+      }
     }
     return null;
   }
