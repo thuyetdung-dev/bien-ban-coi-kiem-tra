@@ -1006,14 +1006,7 @@
     const subj = namedSubjects();
     $('vangBox').hidden = !subj.length;
     if (!subj.length) return;
-    const monSel = $('vangMon'), phSel = $('vangPhong');
-    const keepMon = monSel.value, keepPh = phSel.value;
-    monSel.innerHTML = subj.map(s => `<option value="${esc(s.name.trim())}">${esc(s.name.trim())}</option>`).join('');
-    if (subj.some(s => s.name.trim() === keepMon)) monSel.value = keepMon;
-    monSel.closest('.field').hidden = subj.length < 2;
     const rooms = (state.list || []).filter(t => /^P\.\d+$/.test(t.task)).map(t => +t.task.slice(2)).sort((a, b) => a - b);
-    phSel.innerHTML = rooms.map(p => `<option value="${p}">P.${p}</option>`).join('');
-    if (rooms.includes(+keepPh)) phSel.value = keepPh;
     const blocks = subj
       .map(s => {
         const v = vangOf(s.name);
@@ -1031,42 +1024,14 @@
         return `<div class="vang-subj"><b>${esc(s.name.trim().toUpperCase())}</b> <small>${vangCount(s.name)} học sinh vắng</small>${rows}</div>`;
       })
       .join('');
-    $('vangList').innerHTML = blocks || '<p class="help">Chưa nhập học sinh vắng nào.</p>';
+    $('vangList').innerHTML = blocks || '<p class="help">Chưa nhập học sinh vắng nào. Nếu có học sinh vắng, bấm nút trên để gõ số báo danh ở bảng sĩ số.</p>';
   }
-  function addVang() {
-    const subj = namedSubjects();
-    const name = subj.length > 1 ? $('vangMon').value : subj[0] && subj[0].name.trim();
-    const p = +$('vangPhong').value;
-    const sbds = $('vangSbd').value.normalize('NFC').split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
-    const msg = $('vangMsg');
-    msg.innerHTML = '';
-    if (!name || !p) return;
-    if (!sbds.length) {
-      msg.innerHTML = alertHtml('warn', 'Chưa có số báo danh.', '<p>Thầy cô gõ số báo danh học sinh vắng vào ô rồi bấm Thêm.</p>');
-      $('vangSbd').focus();
-      return;
-    }
-    const k = BB.subjKey(name);
-    const v = (state.vang[k] = state.vang[k] || {});
-    const added = [], dup = [];
-    for (const sbd of sbds) {
-      const where = Object.keys(v).find(q => v[q].some(x => x.toUpperCase() === sbd.toUpperCase()));
-      if (where) dup.push(`${sbd} (đã có ở P.${where})`);
-      else (v[p] = v[p] || []).push(sbd), added.push(sbd);
-    }
-    saveVang();
-    $('vangSbd').value = '';
-    if (dup.length) msg.innerHTML = alertHtml('warn', 'Có số báo danh đã nhập rồi nên không thêm lại.', `<p>${esc(dup.join(', '))}</p>`);
-    if (added.length) toast(`Đã thêm ${added.length} học sinh vắng ở P.${p} môn ${name}.`);
-    renderOut();
-    $('vangSbd').focus();
-  }
-  $('vangAdd').addEventListener('click', addVang);
-  $('vangSbd').addEventListener('keydown', e => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      addVang();
-    }
+  // Về chỗ nhập SBD vắng duy nhất: bảng sĩ số trong mục "Thông tin in trên biên bản"
+  $('vangGo').addEventListener('click', () => {
+    $('infoBox').open = true;
+    const first = $('sisoGrid').querySelector('input[data-vroom]');
+    $('sisoVangBar').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (first && !first.disabled) setTimeout(() => first.focus({ preventScroll: true }), 400);
   });
   $('vangList').addEventListener('click', e => {
     const b = e.target.closest('[data-vang-del]');
@@ -1075,7 +1040,6 @@
     const v = vangOf(name);
     if (v[p]) v[p] = v[p].filter(x => x !== sbd);
     saveVang();
-    $('vangMsg').innerHTML = '';
     toast(`Đã xóa số báo danh ${sbd} ở P.${p}.`);
     renderOut();
   });
