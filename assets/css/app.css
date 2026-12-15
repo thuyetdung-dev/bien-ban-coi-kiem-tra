@@ -274,6 +274,20 @@ table.pc td.thay input { min-height: 40px; padding: 6px 10px; width: 100%; min-w
 .seat-prev span { width: 30px; height: 22px; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--primary); background: var(--primary-soft); border: 1px solid var(--line-2); border-radius: 4px; }
 .seat-prev span.e { background: transparent; border-style: dashed; }
 .seat-prev span.gap { margin-left: 12px; }
+.seat-prev span.b { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); font-size: 10px; }
+.seat-file { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+/* Tự chọn người gác hành lang, văn phòng */
+#pinBox > summary { flex-wrap: wrap; column-gap: 8px; }
+.pin-count { font-weight: 400; color: var(--muted); font-size: .92em; }
+.pin-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 6px 14px; margin-top: 10px; max-height: 420px; overflow: auto; padding: 2px; }
+.pin-row { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.pin-row.on { border-color: var(--primary); background: var(--primary-soft); }
+.pin-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pin-name small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.pin-btn { min-height: 36px; padding: 4px 10px; border: 1px solid var(--line-2); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.pin-btn:hover { border-color: var(--primary); }
+.pin-btn.on { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); font-weight: 600; }
+@media (max-width: 480px) { .pin-list { grid-template-columns: 1fr; } .pin-row { flex-wrap: wrap; } .pin-name { flex-basis: 100%; white-space: normal; } .pin-btn { flex: 1; } }
 table.pc td.to-sub { color: var(--primary); font-weight: 700; }
 table.pc td.to-sub .to-in { min-height: 36px; padding: 4px 8px; width: 100%; min-width: 90px; font-weight: 400; }
 

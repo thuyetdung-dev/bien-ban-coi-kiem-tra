@@ -296,6 +296,12 @@ var BB = (function () {
     const subjects = opt.subjects.filter(s => norm(s.name));
     const list = session.list.map((t, i) => ({ ...t, idx: i, task: '' }));
     list.filter(t => /đh|điều hành/i.test(t.v)).forEach(t => (t.task = 'ĐH-GS'));
+    // người thầy cô tự chọn làm hành lang / văn phòng (opt.pins: { tên: 'HL' | 'VP' })
+    const pins = opt.pins || {};
+    const hl = opt.hallways.slice();
+    const pinHL = list.filter(t => !t.task && pins[t.name] === 'HL');
+    pinHL.forEach(t => (t.task = hl.length ? hl.shift() : 'Hành lang'));
+    list.filter(t => !t.task && pins[t.name] === 'VP').forEach(t => (t.task = 'Văn phòng'));
     let free = list.filter(t => !t.task);
     // trực đề: người thuộc nhóm điều hành (có ĐH-GS ở buổi khác) được đánh X ở buổi này
     const used = new Set();
@@ -317,7 +323,6 @@ var BB = (function () {
       free = free.filter(x => x !== t);
     }
     // hành lang & văn phòng ưu tiên GDTC, Tin, GDQP (lấy từ cuối danh sách)
-    const hl = opt.hallways.slice();
     const nRooms = Math.min(opt.rooms, free.length);
     let spare = free.length - nRooms; // số người dành cho HL/VP
     const reserve = [];
@@ -705,13 +710,41 @@ var BB = (function () {
         );
       }
     }
-    const diag = new Table({
+    let diag = new Table({
       layout: TableLayoutType.FIXED,
       alignment: C,
       width: { size: DC.reduce((a, b) => a + b, 0), type: WidthType.DXA },
       columnWidths: DC,
       rows: dRows,
     });
+    // Sơ đồ lấy từ file giáo viên điều hành tải lên
+    const SF = ctx.seatFile && ctx.seatFile.rows && ctx.seatFile.rows.length ? ctx.seatFile : null;
+    if (SF) {
+      const TW = DC.reduce((a, b) => a + b, 0),
+        cw = Math.floor(TW / SF.cols),
+        widths = new Array(SF.cols).fill(cw);
+      const fh = Math.max(300, Math.min(640, Math.floor(8200 / SF.rows.length)));
+      const fs = SF.cols <= 8 ? (fh >= 500 ? 30 : 24) : SF.cols <= 12 ? 22 : 18;
+      const fcell = c => {
+        const board = /bảng|bục/i.test(c.t);
+        const desk = !!c.t && !board;
+        return new TableCell({
+          width: { size: cw * c.span, type: WidthType.DXA },
+          columnSpan: c.span > 1 ? c.span : undefined,
+          verticalAlign: VerticalAlign.CENTER,
+          borders: desk ? { top: deskB, bottom: deskB, left: deskB, right: deskB } : { top: dot, bottom: dot, left: dot, right: dot },
+          shading: board ? { type: ShadingType.CLEAR, fill: '404040', color: 'auto' } : desk ? { type: ShadingType.CLEAR, fill: LIGHT, color: 'auto' } : undefined,
+          children: [P(t(c.t, { size: board ? Math.max(fs, 24) : fs, bold: true, color: board ? 'FFFFFF' : NAVY }), { al: C })],
+        });
+      };
+      diag = new Table({
+        layout: TableLayoutType.FIXED,
+        alignment: C,
+        width: { size: cw * SF.cols, type: WidthType.DXA },
+        columnWidths: widths,
+        rows: SF.rows.map(r => new TableRow({ height: { value: fh, rule: HeightRule.ATLEAST }, cantSplit: true, children: r.map(fcell) })),
+      });
+    }
     const last = seats;
 
     /* --- Bảng 2, 3 --- */
@@ -874,7 +907,7 @@ var BB = (function () {
           P(
             [
               t('Cách đánh số: ', { bold: true, color: NAVY, size: 24 }),
-              t(seatText(last, mode), { size: 24 }),
+              t(SF ? 'sơ đồ theo file của giáo viên điều hành tải lên.' : seatText(last, mode), { size: 24 }),
             ],
             { al: C, b: 300 },
           ),
@@ -979,6 +1012,173 @@ var BB = (function () {
       .replace(/[^A-Za-z0-9 ._-]/g, '')
       .replace(/\s+/g, '_');
 
+  /* ---------- File sơ đồ chỗ ngồi do giáo viên điều hành tải lên (Excel hoặc Word) ----------
+     Kết quả: { rows: [[{ t, span }]], cols } – mỗi ô một chỗ/nhãn, ô trống là lối đi. */
+  const SEAT_MAX_COLS = 16,
+    SEAT_MAX_ROWS = 30;
+  function tidyGrid(raw) {
+    // raw: mảng hàng, mỗi hàng mảng { t, span }
+    let rows = raw.map(r => r.map(c => ({ t: norm(String(c.t == null ? '' : c.t)), span: Math.max(1, c.span || 1) })));
+    const width = r => r.reduce((a, c) => a + c.span, 0);
+    const empty = r => r.every(c => !c.t);
+    while (rows.length && empty(rows[0])) rows.shift();
+    while (rows.length && empty(rows[rows.length - 1])) rows.pop();
+    if (!rows.length) return null;
+    const cols = Math.max(...rows.map(width));
+    // cột trống ở hai bên (tính theo vị trí lưới)
+    const filled = new Array(cols).fill(false);
+    rows.forEach(r => {
+      let x = 0;
+      r.forEach(c => {
+        if (c.t) for (let i = 0; i < c.span; i++) filled[x + i] = true;
+        x += c.span;
+      });
+    });
+    const first = filled.indexOf(true),
+      last = filled.lastIndexOf(true);
+    rows = rows.map(r => {
+      const out = [];
+      let x = 0;
+      r.forEach(c => {
+        const a = Math.max(x, first),
+          b = Math.min(x + c.span - 1, last);
+        if (b >= a) out.push({ t: c.t, span: b - a + 1 });
+        x += c.span;
+      });
+      const w = out.reduce((s, c) => s + c.span, 0);
+      for (let i = w; i < last - first + 1; i++) out.push({ t: '', span: 1 });
+      return out;
+    });
+    return { rows, cols: last - first + 1 };
+  }
+  function seatGridFromSheet(ws) {
+    if (!ws || !ws['!ref']) return null;
+    const rg = XLSX.utils.decode_range(ws['!ref']);
+    const covered = {},
+      spanAt = {};
+    (ws['!merges'] || []).forEach(m => {
+      spanAt[m.s.r + ',' + m.s.c] = m.e.c - m.s.c + 1;
+      for (let r = m.s.r; r <= m.e.r; r++)
+        for (let c = m.s.c; c <= m.e.c; c++) if (r !== m.s.r || c !== m.s.c) covered[r + ',' + c] = m.s.r === r ? 'h' : 'v';
+    });
+    const raw = [];
+    for (let r = rg.s.r; r <= rg.e.r; r++) {
+      const row = [];
+      for (let c = rg.s.c; c <= rg.e.c; c++) {
+        const k = r + ',' + c;
+        if (covered[k] === 'h') continue;
+        if (covered[k] === 'v') {
+          row.push({ t: '', span: 1 });
+          continue;
+        }
+        const cell = ws[XLSX.utils.encode_cell({ r, c })];
+        row.push({ t: cell ? (cell.w != null ? cell.w : cell.v) : '', span: spanAt[k] || 1 });
+      }
+      raw.push(row);
+    }
+    return raw;
+  }
+  function seatGridFromDocXml(xml) {
+    // lấy bảng đầu tiên (không lấy bảng lồng bên trong)
+    const re = /<(\/?)w:(tbl|tr|tc|t|p|gridSpan)\b([^>]*?)(\/?)>/g;
+    let m,
+      depth = 0,
+      raw = null,
+      row = null,
+      cell = null,
+      inT = false,
+      tStart = 0,
+      done = false;
+    while (!done && (m = re.exec(xml))) {
+      const [, close, tag, attrs, selfClose] = m;
+      if (tag === 'tbl') {
+        if (!close) {
+          depth++;
+          if (depth === 1 && !raw) raw = [];
+        } else {
+          depth--;
+          if (depth === 0 && raw) done = true;
+        }
+        continue;
+      }
+      if (depth !== 1) continue;
+      if (tag === 'tr') {
+        if (!close) row = [];
+        else if (row) {
+          raw.push(row);
+          row = null;
+        }
+      } else if (tag === 'tc') {
+        if (!close) cell = { parts: [], span: 1 };
+        else if (cell && row) {
+          row.push({ t: cell.parts.join(' ').trim(), span: cell.span });
+          cell = null;
+        }
+      } else if (tag === 'gridSpan' && cell && !close) {
+        const v = /w:val="(\d+)"/.exec(attrs);
+        if (v) cell.span = +v[1];
+      } else if (tag === 'p' && close && cell) {
+        cell.parts.push('');
+      } else if (tag === 't' && cell && !selfClose) {
+        if (!close) {
+          inT = true;
+          tStart = re.lastIndex;
+        } else if (inT) {
+          const txt = xml
+            .slice(tStart, m.index)
+            .replace(/&lt;/g, '<')
+            .replace(/&gt;/g, '>')
+            .replace(/&quot;/g, '"')
+            .replace(/&apos;/g, "'")
+            .replace(/&amp;/g, '&');
+          if (!cell.parts.length) cell.parts.push('');
+          cell.parts[cell.parts.length - 1] += txt;
+          inT = false;
+        }
+      }
+    }
+    return raw;
+  }
+  async function parseSeatFile(fileName, bytes) {
+    const ext = (/\.([a-z0-9]+)$/i.exec(fileName || '') || [])[1];
+    const e = (ext || '').toLowerCase();
+    let raw = null;
+    if (e === 'doc') throw new UserError('File Word dạng cũ (.doc) chưa đọc được.', 'Thầy cô mở file bằng Word, chọn Lưu thành (Save As) kiểu .docx rồi tải lại.');
+    if (e === 'docx') {
+      let zip;
+      try {
+        zip = await JSZip.loadAsync(bytes);
+      } catch (err) {
+        throw new UserError('Không mở được file Word này.', 'File có thể bị hỏng hoặc không phải file .docx.');
+      }
+      const f = zip.file('word/document.xml');
+      if (!f) throw new UserError('Không mở được file Word này.', 'File có thể bị hỏng hoặc không phải file .docx.');
+      raw = seatGridFromDocXml(await f.async('string'));
+      if (!raw) throw new UserError('File Word không có bảng nào.', 'Sơ đồ cần vẽ bằng một bảng (Insert → Table), mỗi ô là một chỗ ngồi. Ô để trống là lối đi.');
+    } else if (e === 'xlsx' || e === 'xls' || e === 'xlsm') {
+      let wb;
+      try {
+        wb = XLSX.read(bytes, { type: 'array' });
+      } catch (err) {
+        throw new UserError('Không mở được file Excel này.', 'File có thể bị hỏng hoặc có mật khẩu.');
+      }
+      raw = seatGridFromSheet(wb.Sheets[wb.SheetNames[0]]);
+    } else throw new UserError('Chỉ nhận file Excel (.xlsx, .xls) hoặc Word (.docx).', 'Thầy cô chọn lại file sơ đồ.');
+    const g = raw && tidyGrid(raw);
+    const n = g ? g.rows.reduce((a, r) => a + r.filter(c => c.t).length, 0) : 0;
+    if (!g || n < 2)
+      throw new UserError(
+        'File sơ đồ trống hoặc chỉ có một ô chữ.',
+        e === 'docx' ? 'Bảng đầu tiên trong file cần có các ô ghi số báo danh (hoặc chữ BẢNG).' : 'Trang tính đầu tiên cần có các ô ghi số báo danh (hoặc chữ BẢNG).',
+      );
+    if (g.cols > SEAT_MAX_COLS || g.rows.length > SEAT_MAX_ROWS)
+      throw new UserError(
+        `Sơ đồ quá lớn (${g.rows.length} hàng × ${g.cols} cột).`,
+        `Một trang biên bản chứa được tối đa ${SEAT_MAX_ROWS} hàng × ${SEAT_MAX_COLS} cột. Thầy cô xóa bớt hàng, cột thừa trong file.`,
+      );
+    return g;
+  }
+
   /* Sơ đồ chỗ ngồi: 4 dãy bàn, trả về các hàng (từ bàn đầu), mỗi hàng 4 số (0 = chỗ trống) */
   const SEAT_MODES = ['zz', 'ngang', 'doc', 'doczz'];
   function seatGrid(seatsIn, mode) {
@@ -1030,6 +1230,7 @@ var BB = (function () {
     zipName,
     seatGrid,
     seatText,
+    parseSeatFile,
     SEAT_MODES,
     subjKey,
     fmtShort,
