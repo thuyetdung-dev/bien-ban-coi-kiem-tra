@@ -50,6 +50,7 @@
     list: null, // danh sách phân công của buổi
     subjects: [], // [{ name, time }]
     hshn: null, // danh sách học sinh hòa nhập
+    tk: '', // thư ký hội đồng thi do BGH phân công (trống = người điều hành)
   };
 
   /* ---------- Tiện ích hiển thị ---------- */
@@ -282,6 +283,7 @@
   });
 
   const subjKeyOf = ses => 'subj_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
+  const tkKeyOf = ses => 'tk_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
   function pick(id, byUser) {
     state.ses = state.data.sessions.find(s => s.id === id);
     if (!state.ses) return;
@@ -291,6 +293,10 @@
     renderSubjects();
     state.list = null;
     state.thay = {};
+    state.tk = store.get(tkKeyOf(state.ses), '') || '';
+    $('tkInp').value = state.tk;
+    fillTeacherList();
+    tkHelp();
     $('s3Err').hidden = true;
     step(3);
     if (byUser) scrollTo('s3');
@@ -498,7 +504,43 @@
     $('hall').value = store.get('hall', $('hall').value);
     $('rooms').value = clampInt(store.get('rooms', 31), 1, 80, 31);
     $('seats').value = clampInt(store.get('seats', 24), 4, 48, 24);
+    const m = store.get('seatMode', 'zz');
+    $('seatMode').value = BB.SEAT_MODES.includes(m) ? m : 'zz';
+    seatPreview();
   }
+  /* ---------- Cách đánh số chỗ ngồi ---------- */
+  const seatMode = () => (BB.SEAT_MODES.includes($('seatMode').value) ? $('seatMode').value : 'zz');
+  function seatPreview() {
+    const g = BB.seatGrid(nSeats(), seatMode());
+    $('seatPrev').innerHTML =
+      '<div class="sp-board">BẢNG</div>' +
+      g.map(r => `<div class="sp-row">${r.map((v, c) => `<span class="${v ? '' : 'e'}${c === 2 ? ' gap' : ''}">${v || ''}</span>`).join('')}</div>`).join('');
+  }
+  $('seatMode').addEventListener('change', () => {
+    store.set('seatMode', seatMode());
+    seatPreview();
+    if (state.list) renderOut();
+  });
+  $('seats').addEventListener('input', seatPreview);
+  /* ---------- Thư ký hội đồng thi ---------- */
+  function tkHelp() {
+    const dh = state.ses && state.ses.dh[0] ? (state.thay[state.ses.dh[0]] || { name: state.ses.dh[0] }).name : '';
+    $('tkHelp').textContent = state.tk
+      ? `Biên bản sẽ ghi thư ký: ${state.tk}. Xóa tên để ghi lại người điều hành.`
+      : `Giáo viên do Ban Giám hiệu phân công. Để trống thì ghi người điều hành${dh ? ' (' + dh + ')' : ''}.`;
+  }
+  $('tkInp').addEventListener('change', () => {
+    const raw = BB.norm($('tkInp').value.normalize('NFC')).replace(/\s*\(.*\)$/, '');
+    const inFile = state.data && state.data.teachers.find(t => keyOf(t.name) === keyOf(raw));
+    const name = inFile ? inFile.name : raw;
+    if (name === state.tk) return;
+    state.tk = name;
+    $('tkInp').value = name;
+    if (state.ses) store.set(tkKeyOf(state.ses), name);
+    tkHelp();
+    toast(name ? `Thư ký hội đồng thi: ${name}.` : 'Đã bỏ thư ký riêng, biên bản ghi người điều hành.');
+    if (state.list) renderOut();
+  });
   ['school', 'hall'].forEach(id => $(id).addEventListener('change', () => store.set(id, $(id).value)));
   [
     ['rooms', nRooms],
@@ -548,6 +590,8 @@
       list: listForWord(),
       rooms: nRooms(),
       seats: nSeats(),
+      seatMode: seatMode(),
+      tk: state.tk || '',
       siSo: siSo(),
       hshn: hsOfSession(),
     };
