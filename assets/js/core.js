@@ -790,7 +790,14 @@ var BB = (function () {
           ],
           [['TL'], ['TN']],
         ];
-        body = roomList.map((r, i) => [String(i + 1), String(r.p), ctx.siSo[r.p] || '', '', '', '', '', '', '', r.gv, '']);
+        // Học sinh vắng của môn này: { phòng: [SBD, …] }; có sĩ số thì tính luôn số hiện diện
+        const vang = (ctx.vang && ctx.vang[subjKey(subj.name)]) || {};
+        body = roomList.map((r, i) => {
+          const ds = (vang[r.p] || []).map(norm).filter(Boolean);
+          const ss = ctx.siSo[r.p] || '';
+          const hd = ds.length && /^\d+$/.test(ss) && +ss >= ds.length ? String(+ss - ds.length) : '';
+          return [String(i + 1), String(r.p), ss, hd, ds.join(', '), '', '', '', '', r.gv, ''];
+        });
       }
       const grid = heads.map(() => Array(cols.length).fill(false));
       const hRows = heads.map((row, ri) => {
@@ -823,7 +830,8 @@ var BB = (function () {
         (r, i) =>
           new TableRow({
             cantSplit: true,
-            height: { value: RH, rule: HeightRule.EXACT },
+            // dòng có SBD vắng được phép cao thêm nếu nhiều số (dòng khác giữ nguyên)
+            height: { value: RH, rule: kind === 3 && r[4] ? HeightRule.ATLEAST : HeightRule.EXACT },
             children: r.map(
               (v, j) =>
                 new TableCell({
@@ -833,7 +841,7 @@ var BB = (function () {
                   shading: i % 2 ? { type: ShadingType.CLEAR, fill: 'F5F8FC', color: 'auto' } : undefined,
                   margins: { left: 80, right: 60 },
                   children: [
-                    P(t(v, { size: 22, bold: j === roomCol, color: j === roomCol ? NAVY : undefined }), {
+                    P(t(v, { size: kind === 3 && j === 4 && v.length > 22 ? 18 : 22, bold: j === roomCol, color: j === roomCol ? NAVY : undefined }), {
                       al: j === nameCol ? LEFT : C,
                     }),
                   ],

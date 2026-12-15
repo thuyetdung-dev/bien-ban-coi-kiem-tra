@@ -54,6 +54,7 @@
     seatFile: null, // sơ đồ chỗ ngồi từ file tải lên { name, rows, cols }
     tk: '', // thư ký buổi thi = người ghi biên bản (trống = để chỗ ghi tay)
     hd: '', // thư ký hội đồng thi do BGH phân công (trống = người điều hành)
+    vang: {}, // học sinh vắng: { môn: { phòng: [SBD, …] } }
   };
 
   /* ---------- Tiện ích hiển thị ---------- */
@@ -289,6 +290,7 @@
   const pinKeyOf = ses => 'pin_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
   const tkKeyOf = ses => 'tk_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
   const hdKeyOf = ses => 'hd_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
+  const vangKeyOf = ses => 'vang_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
   function pick(id, byUser) {
     state.ses = state.data.sessions.find(s => s.id === id);
     if (!state.ses) return;
@@ -302,6 +304,8 @@
     // Thư ký hội đồng thi: buổi chưa nhập thì lấy tên nhập gần nhất (thường cả kỳ là một người)
     const hdSaved = store.get(hdKeyOf(state.ses), null);
     state.hd = (hdSaved == null ? store.get('hdLast', '') : hdSaved) || '';
+    const vang = store.get(vangKeyOf(state.ses), {});
+    state.vang = vang && typeof vang === 'object' ? vang : {};
     const pins = store.get(pinKeyOf(state.ses), {});
     state.pins = pins && typeof pins === 'object' ? pins : {};
     renderPins();
@@ -726,6 +730,7 @@
       seatFile: state.seatFile,
       tk: state.tk || '',
       hd: state.hd || '',
+      vang: state.vang,
       siSo: siSo(),
       hshn: hsOfSession(),
     };
@@ -735,10 +740,11 @@
     const subj = namedSubjects();
     const nHs = hsOfSession().length;
     const parts = 'Bảng 1, ' + (state.seatFile ? 'sơ đồ theo file' : 'sơ đồ chỗ ngồi') + ', Bảng 2, Bảng 3' + (nHs ? `, danh sách ${nHs} HS hòa nhập` : '');
+    renderVang();
     $('outList').innerHTML = subj.length
       ? subj
           .map(
-            (s, i) => `<div class="out"><b>${esc(s.name.trim().toUpperCase())}</b><small>${esc(s.time.trim() || 'Chưa nhập giờ làm bài')}<br>${esc(parts)}</small>
+            (s, i) => `<div class="out"><b>${esc(s.name.trim().toUpperCase())}</b><small>${esc(s.time.trim() || 'Chưa nhập giờ làm bài')}<br>${esc(parts)}${vangCount(s.name) ? esc(`, ${vangCount(s.name)} HS vắng`) : ''}</small>
       <button type="button" class="btn btn-primary" data-out="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Tải file Word</button></div>`,
           )
           .join('')
@@ -746,6 +752,94 @@
     $('zipBtn').disabled = subj.length < 2;
     $('zipBtn').title = subj.length < 2 ? 'Cần ít nhất 2 môn để tải chung một file .zip' : '';
   }
+
+  /* ---------- Học sinh vắng thi (in vào cột "SBD học sinh vắng" của Bảng 3) ---------- */
+  const vangOf = name => state.vang[BB.subjKey(name)] || {};
+  const vangCount = name => Object.values(vangOf(name)).reduce((n, a) => n + a.length, 0);
+  function saveVang() {
+    for (const k of Object.keys(state.vang)) {
+      for (const p of Object.keys(state.vang[k])) if (!state.vang[k][p].length) delete state.vang[k][p];
+      if (!Object.keys(state.vang[k]).length) delete state.vang[k];
+    }
+    if (state.ses) store.set(vangKeyOf(state.ses), state.vang);
+  }
+  function renderVang() {
+    const subj = namedSubjects();
+    $('vangBox').hidden = !subj.length;
+    if (!subj.length) return;
+    const monSel = $('vangMon'), phSel = $('vangPhong');
+    const keepMon = monSel.value, keepPh = phSel.value;
+    monSel.innerHTML = subj.map(s => `<option value="${esc(s.name.trim())}">${esc(s.name.trim())}</option>`).join('');
+    if (subj.some(s => s.name.trim() === keepMon)) monSel.value = keepMon;
+    monSel.closest('.field').hidden = subj.length < 2;
+    const rooms = (state.list || []).filter(t => /^P\.\d+$/.test(t.task)).map(t => +t.task.slice(2)).sort((a, b) => a - b);
+    phSel.innerHTML = rooms.map(p => `<option value="${p}">P.${p}</option>`).join('');
+    if (rooms.includes(+keepPh)) phSel.value = keepPh;
+    const blocks = subj
+      .map(s => {
+        const v = vangOf(s.name);
+        const ps = Object.keys(v).map(Number).sort((a, b) => a - b);
+        if (!ps.length) return '';
+        const rows = ps
+          .map(p => {
+            const miss = !rooms.includes(p) ? ' <em>(phòng này không có trong phân công, sẽ không in)</em>' : '';
+            const chips = v[p]
+              .map(sbd => `<span class="vang-chip">${esc(sbd)}<button type="button" data-vang-del="${esc(s.name.trim())}|${p}|${esc(sbd)}" aria-label="Xóa số báo danh ${esc(sbd)} ở phòng ${p}">×</button></span>`)
+              .join('');
+            return `<div class="vang-row"><span class="vang-p">P.${p}</span><span class="vang-chips">${chips}</span>${miss}</div>`;
+          })
+          .join('');
+        return `<div class="vang-subj"><b>${esc(s.name.trim().toUpperCase())}</b> <small>${vangCount(s.name)} học sinh vắng</small>${rows}</div>`;
+      })
+      .join('');
+    $('vangList').innerHTML = blocks || '<p class="help">Chưa nhập học sinh vắng nào.</p>';
+  }
+  function addVang() {
+    const subj = namedSubjects();
+    const name = subj.length > 1 ? $('vangMon').value : subj[0] && subj[0].name.trim();
+    const p = +$('vangPhong').value;
+    const sbds = $('vangSbd').value.normalize('NFC').split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+    const msg = $('vangMsg');
+    msg.innerHTML = '';
+    if (!name || !p) return;
+    if (!sbds.length) {
+      msg.innerHTML = alertHtml('warn', 'Chưa có số báo danh.', '<p>Thầy cô gõ số báo danh học sinh vắng vào ô rồi bấm Thêm.</p>');
+      $('vangSbd').focus();
+      return;
+    }
+    const k = BB.subjKey(name);
+    const v = (state.vang[k] = state.vang[k] || {});
+    const added = [], dup = [];
+    for (const sbd of sbds) {
+      const where = Object.keys(v).find(q => v[q].some(x => x.toUpperCase() === sbd.toUpperCase()));
+      if (where) dup.push(`${sbd} (đã có ở P.${where})`);
+      else (v[p] = v[p] || []).push(sbd), added.push(sbd);
+    }
+    saveVang();
+    $('vangSbd').value = '';
+    if (dup.length) msg.innerHTML = alertHtml('warn', 'Có số báo danh đã nhập rồi nên không thêm lại.', `<p>${esc(dup.join(', '))}</p>`);
+    if (added.length) toast(`Đã thêm ${added.length} học sinh vắng ở P.${p} môn ${name}.`);
+    renderOut();
+    $('vangSbd').focus();
+  }
+  $('vangAdd').addEventListener('click', addVang);
+  $('vangSbd').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addVang();
+    }
+  });
+  $('vangList').addEventListener('click', e => {
+    const b = e.target.closest('[data-vang-del]');
+    if (!b) return;
+    const [name, p, sbd] = b.dataset.vangDel.split('|');
+    const v = vangOf(name);
+    if (v[p]) v[p] = v[p].filter(x => x !== sbd);
+    saveVang();
+    $('vangMsg').innerHTML = '';
+    toast(`Đã xóa số báo danh ${sbd} ở P.${p}.`);
+    renderOut();
+  });
 
   function download(filename, blob) {
     const url = URL.createObjectURL(blob);
