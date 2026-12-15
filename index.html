@@ -210,7 +210,7 @@ HL B – Lầu 1
 HL B – Lầu 2
 HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng là một chỗ giáo viên đứng giám sát hành lang, ví dụ "HL C – Lầu 1". Trang xếp người gác hành lang vào các chỗ này theo thứ tự từ trên xuống, ghi ở cột Nhiệm vụ của Bảng 1. Trang nhớ danh sách này cho lần sau.</p></div>
           <div class="field siso-field" role="group" aria-labelledby="sisoLbl"><span class="field-label" id="sisoLbl">Sĩ số các phòng và số báo danh học sinh vắng <span class="tag">Không bắt buộc</span></span>
-            <p class="help" id="sisoHelp">Mỗi ô là một phòng thi (P.1, P.2…, theo số phòng thi ở trên). Số trong ô in vào cột Sĩ số của Bảng 3 (biên bản thu bài), đúng dòng phòng đó. Ô bỏ trống thì cột Sĩ số in để trống, thầy cô ghi tay. Ô nhỏ "SBD vắng" ngay dưới là số báo danh học sinh vắng của phòng đó (nhiều số thì cách nhau bằng dấu phẩy); trang tự tính số có mặt = sĩ số trừ số vắng. Ô này dùng chung với mục "Học sinh vắng thi" ở bước 5, sửa ở chỗ nào thì chỗ kia cũng đổi theo. Trang nhớ sĩ số cho từng buổi; buổi mới cùng khối tự lấy sĩ số đã nhập gần nhất.</p>
+            <p class="help" id="sisoHelp">Mỗi ô là một phòng thi (P.1, P.2…, theo số phòng thi ở trên). Số trong ô in vào cột Sĩ số của Bảng 3 (biên bản thu bài), đúng dòng phòng đó. Ô bỏ trống thì cột Sĩ số in để trống, thầy cô ghi tay. Ô nhỏ "SBD vắng" ngay dưới là số báo danh học sinh vắng của phòng đó (nhiều số thì cách nhau bằng dấu phẩy); trang tự tính số có mặt = sĩ số trừ số vắng. Bước 5 hiện lại danh sách học sinh vắng để thầy cô xem trước khi tải file. Trang nhớ sĩ số cho từng buổi; buổi mới cùng khối tự lấy sĩ số đã nhập gần nhất.</p>
             <div class="siso-tools">
               <label class="btn btn-ghost btn-sm" for="rosterFile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m-4 4 4-4 4 4M5 15v4h14v-4"/></svg>Lấy từ danh sách thí sinh</label>
               <input type="file" id="rosterFile" class="visually-hidden" accept=".xlsx,.xls,.xlsm">
@@ -220,7 +220,7 @@ HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng là một ch�
             </div>
             <p class="help visually-hidden" id="sisoAllHelp">Gõ một số rồi bấm Điền cho tất cả để điền cùng sĩ số cho mọi phòng</p>
             <div id="rosterMsg" aria-live="polite"></div>
-            <div class="siso-vang-bar"><span class="siso-vang-pick" id="sisoVangPick" hidden><label for="sisoVangMon">Học sinh vắng của môn</label><select id="sisoVangMon"></select></span><p class="help" id="sisoVangNote" aria-live="polite"></p></div>
+            <div class="siso-vang-bar" id="sisoVangBar"><span class="siso-vang-pick" id="sisoVangPick" hidden><label for="sisoVangMon">Học sinh vắng của môn</label><select id="sisoVangMon"></select></span><p class="help" id="sisoVangNote" aria-live="polite"></p></div>
             <div class="siso-grid" id="sisoGrid"></div>
             <p class="help siso-check" id="sisoCheck" aria-live="polite"></p></div>
         </div>
@@ -269,14 +269,8 @@ HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng là một ch�
     <div class="step-body">
       <div class="vang-box" id="vangBox">
         <h3 class="vang-title">Học sinh vắng thi <span class="tag">Không bắt buộc</span></h3>
-        <p class="help">Chọn môn, phòng, gõ số báo danh rồi bấm Thêm (nhiều số thì cách nhau bằng dấu phẩy). Số báo danh in vào cột "SBD học sinh vắng" của Bảng 3, đúng dòng phòng đó; nếu đã nhập sĩ số thì cột Hiện diện tự tính.</p>
-        <div class="vang-form">
-          <div class="field"><label for="vangMon">Môn</label><select id="vangMon"></select></div>
-          <div class="field"><label for="vangPhong">Phòng</label><select id="vangPhong"></select></div>
-          <div class="field vang-sbd"><label for="vangSbd">Số báo danh vắng</label><input id="vangSbd" autocomplete="off" placeholder="Ví dụ: 030215, 030218"></div>
-          <button class="btn btn-primary btn-sm" id="vangAdd" type="button">Thêm</button>
-        </div>
-        <div id="vangMsg" aria-live="polite"></div>
+        <p class="help">Phần này để xem lại trước khi tải file. Số báo danh vắng nhập ở ô "SBD vắng" dưới mỗi phòng trong bảng sĩ số (mục "Thông tin in trên biên bản" ở bước 3). Số báo danh in vào cột "SBD học sinh vắng" của Bảng 3, đúng dòng phòng đó; nếu đã nhập sĩ số thì cột Hiện diện tự tính. Bấm dấu × để xóa.</p>
+        <button type="button" class="btn btn-ghost btn-sm" id="vangGo">Nhập hoặc sửa ở bảng sĩ số</button>
         <div class="vang-list" id="vangList"></div>
       </div>
       <div class="outs" id="outList"></div>
@@ -298,7 +292,7 @@ HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng là một ch�
       <li><b>Sơ đồ chỗ ngồi và thư ký.</b> Ở bước 3 chọn cách đánh số báo danh (hàng ngang zíc-zắc, hàng ngang cùng chiều, dãy dọc, dãy dọc zíc-zắc); hình nhỏ bên dưới cho xem trước. Ô Thư ký buổi thi là người ghi biên bản, tên in dưới chỗ ký Người ghi biên bản. Ô Thư ký hội đồng thi là người Ban Giám hiệu phân công, tên in dưới chỗ ký Thư ký hội đồng thi; để trống thì ghi người điều hành như trước. Trang nhớ hai tên này riêng cho từng buổi.</li>
       <li><b>Tự chọn người gác hành lang, văn phòng.</b> Ở bước 3 mở mục "Tự chọn người gác hành lang, văn phòng", bấm nút Hành lang hoặc Văn phòng cạnh tên giáo viên. Người còn lại trang tự xếp coi phòng.</li>
       <li><b>File sơ đồ chỗ ngồi có sẵn.</b> Nếu muốn dùng sơ đồ riêng, bấm "Dùng file sơ đồ có sẵn". File Excel: vẽ sơ đồ ở trang tính đầu tiên, mỗi ô là một chỗ ngồi ghi số báo danh, ô trống là lối đi, ô ghi chữ BẢNG là bảng. File Word (.docx): vẽ sơ đồ bằng một bảng, mỗi ô là một chỗ ngồi. Tối đa 30 hàng, 16 cột. Biên bản sẽ in đúng sơ đồ trong file thay cho sơ đồ trang tự đánh số.</li>
-      <li><b>Học sinh vắng thi.</b> Ở bước 5, chọn môn và phòng, gõ số báo danh học sinh vắng rồi bấm Thêm. Số báo danh in vào cột "SBD học sinh vắng" của Bảng 3 đúng dòng phòng đó; nếu đã nhập sĩ số ở mục "Thông tin in trên biên bản" thì cột Hiện diện tự trừ số vắng. Bấm dấu × cạnh số báo danh để xóa. Mỗi môn nhập riêng, trang nhớ theo từng buổi.</li>
+      <li><b>Học sinh vắng thi.</b> Gõ số báo danh học sinh vắng vào ô "SBD vắng" dưới phòng đó trong bảng sĩ số (bước 3). Bước 5 chỉ hiện lại danh sách vắng của từng môn để xem trước khi tải file; nút "Nhập hoặc sửa ở bảng sĩ số" đưa về chỗ nhập. Số báo danh in vào cột "SBD học sinh vắng" của Bảng 3 đúng dòng phòng đó; nếu đã nhập sĩ số ở mục "Thông tin in trên biên bản" thì cột Hiện diện tự trừ số vắng. Bấm dấu × cạnh số báo danh để xóa. Mỗi môn nhập riêng, trang nhớ theo từng buổi.</li>
       <li><b>Xem toàn màn hình.</b> Bấm nút có bốn góc vuông ở góc trên bên phải (cạnh nút sáng / tối) để trang chiếm cả màn hình, dễ nhìn bảng phân công hơn. Bấm lại nút đó hoặc phím Esc để thoát. Trên iPhone, trình duyệt không hỗ trợ nên nút này không hiện.</li>
       <li><b>Tải file Word</b> cho từng môn, hoặc tải tất cả trong một file .zip.</li>
     </ol>
