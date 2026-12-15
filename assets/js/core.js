@@ -507,7 +507,7 @@ var BB = (function () {
     }
     const spacer = (a = 80) => P(t('', { size: 6 }), { a });
 
-    /* --- Bảng 1 --- */
+    /* --- Bảng 1: luôn vừa đúng 1 trang ngang (để in và trình chiếu lên tivi) --- */
     const list = ordered(ctx.list);
     const GN = [
       'I. ĐIỀU HÀNH – TRỰC ĐỀ',
@@ -525,27 +525,72 @@ var BB = (function () {
       // Người gác thay: tên người gác ở dòng trên, dòng dưới ghi (thay …) bằng chữ nghiêng nhỏ
       items.push([String(i + 1), x.orig ? `${x.name}\n(thay ${x.orig})` : x.name, x.to, x.task]);
     });
-    const n = list.length,
-      cut = Math.ceil(n / 2);
-    let cnt = 0,
-      left = [],
+    const n = list.length;
+    // Chiều cao tính theo "dòng": dòng thường = 1, dòng tiêu đề nhóm = 1, dòng có (thay …) = TW
+    const TW = 1.85;
+    const wOf = it => (it.group ? 1 : it[1].includes('\n') ? TW : 1);
+    const groupAt = k => {
+      for (let j = k; j >= 0; j--) if (items[j].group) return items[j].group;
+      return '';
+    };
+    // Chia hai cột sao cho cột dài hơn ngắn nhất có thể (tính cả dòng tiêu đề nhóm và dòng "(tiếp)")
+    let left = items.slice(),
       right = [],
-      lg = null;
-    for (const it of items) {
-      if (it.group) {
-        lg = it.group;
-        (cnt < cut ? left : right).push(it);
-        continue;
+      bestH = items.reduce((s, it) => s + wOf(it), 0);
+    for (let k = 1; k < items.length; k++) {
+      if (items[k - 1].group) continue; // không để tiêu đề nhóm nằm trơ cuối cột trái
+      const L = items.slice(0, k),
+        Rr = items.slice(k);
+      if (!Rr[0].group) Rr.unshift({ group: groupAt(k - 1) + ' (tiếp)' });
+      const h = Math.max(L.reduce((s, it) => s + wOf(it), 0), Rr.reduce((s, it) => s + wOf(it), 0));
+      if (h < bestH - 1e-9) {
+        bestH = h;
+        left = L;
+        right = Rr;
       }
-      if (cnt === cut && right.length === 0) right.push({ group: lg + ' (tiếp)' });
-      (cnt < cut ? left : right).push(it);
-      cnt++;
     }
+    const lines = Math.max(1, bestH);
+    // Khổ ngang A4: cao 11906, lề trên 567, lề dưới 500. Phần đầu trang (quốc hiệu, tên bảng, khung thông tin) ≈ 2500,
+    // chừa thêm 300 cho an toàn; hàng tiêu đề bảng cao HEADH.
+    const HEADH = 470;
+    const BUDGET = 11906 - 567 - 500 - 2500 - 300 - HEADH - 60;
+    let rowH = Math.min(460, Math.floor(BUDGET / lines));
+    let fs = Math.min(28, Math.floor((rowH - 40) / 11.5));
+    if (fs < 11) {
+      fs = 11;
+      rowH = Math.max(rowH, 167);
+    }
+    const noteRowH = Math.round(rowH * TW);
     const HALF = 7700,
       GAP = 238;
-    const fs = n > 52 ? 19 : 21;
-    const cols = [520, 2430, 720, 1450, 880, 560, 520, 620];
-    const heads = ['STT', 'Họ và tên giáo viên', 'Tổ', 'Nhiệm vụ', 'Thu bài\n(P… → P…)', 'Vắng', 'Trễ', 'Ghi chú'];
+    const cols = [500, 2520, 880, 1480, 820, 520, 440, 540];
+    const heads = ['STT', 'Họ và tên giáo viên', 'Tổ', 'Nhiệm vụ', 'Thu bài\n(P…→P…)', 'Vắng', 'Trễ', 'Ghi\nchú'];
+    // Ước lượng bề rộng chữ (đơn vị em, phông Times New Roman) để thu nhỏ chữ trong ô khi chữ dài, tránh xuống dòng
+    const emOf = (s, bold) => {
+      let e = 0;
+      for (const ch of String(s).normalize('NFD').replace(/[̀-ͯ]/g, '')) {
+        if (ch === ' ') e += 0.25;
+        else if ('…→—'.includes(ch)) e += 1;
+        else if ('–'.includes(ch)) e += 0.5;
+        else if (/[ijlrtf.,:;'()|!\-]/.test(ch)) e += 0.3;
+        else if (/[mwMW]/.test(ch)) e += 0.9;
+        else if (/[A-Z]/.test(ch)) e += 0.7;
+        else e += 0.5;
+      }
+      return e * (bold ? 1.08 : 1);
+    };
+    const fitSz = (s, w, size, bold) => {
+      const e = emOf(s, bold);
+      return e > 0 ? Math.max(10, Math.min(size, Math.floor((w - 130) / (e * 10)))) : size;
+    };
+    // Cỡ chữ chung cho từng cột (tên, tổ, nhiệm vụ) để bảng đều đặn; chỉ chữ quá dài mới nhỏ hơn nữa
+    const colSz = [1, 2, 3].reduce((o, i) => {
+      const bold = i === 3;
+      let m = fs;
+      for (const it of items) if (!it.group) m = Math.min(m, fitSz(it[i].split('\n')[0], cols[i], fs, bold));
+      o[i] = Math.max(m, Math.floor(fs * 0.85));
+      return o;
+    }, {});
     const cell = (txt, i, o = {}) =>
       new TableCell({
         width: { size: cols[i], type: WidthType.DXA },
@@ -557,7 +602,9 @@ var BB = (function () {
           .split('\n')
           .map((s, j) => {
             const note = j > 0 && i === 1 && !o.head; // dòng "(thay …)" dưới tên
-            return P(t(s, { bold: o.bold, color: note ? '555555' : o.color, italics: note || undefined, size: note ? fs - 3 : o.size || fs }), {
+            const base = note ? Math.min(fs, colSz[1] || fs) - 3 : o.size || colSz[i] || fs;
+            const size = o.wrap ? base : fitSz(s, cols[i], base, o.bold && !note);
+            return P(t(s, { bold: o.bold, color: note ? '555555' : o.color, italics: note || undefined, size }), {
               al: i === 1 && !o.head ? LEFT : C,
             });
           }),
@@ -566,9 +613,10 @@ var BB = (function () {
       const rows = [
         new TableRow({
           tableHeader: true,
-          height: { value: 430, rule: HeightRule.ATLEAST },
+          cantSplit: true,
+          height: { value: HEADH, rule: HeightRule.EXACT },
           children: heads.map((h, i) =>
-            cell(h, i, { head: true, bold: true, color: 'FFFFFF', fill: NAVY, size: i === 4 ? 16 : 18 }),
+            cell(h, i, { head: true, bold: true, color: 'FFFFFF', fill: NAVY, size: i === 4 ? 14 : 18, wrap: i === 4 }),
           ),
         }),
       ];
@@ -578,14 +626,16 @@ var BB = (function () {
           rows.push(
             new TableRow({
               cantSplit: true,
+              height: { value: rowH, rule: HeightRule.EXACT },
               children: [
                 new TableCell({
                   columnSpan: 8,
                   width: { size: HALF, type: WidthType.DXA },
                   borders: cb,
+                  verticalAlign: VerticalAlign.CENTER,
                   shading: { type: ShadingType.CLEAR, fill: GROUP, color: 'auto' },
                   margins: { left: 100, top: 15, bottom: 15 },
-                  children: [P(t(r.group, { bold: true, color: NAVY, size: 20 }))],
+                  children: [P(t(r.group, { bold: true, color: NAVY, size: fitSz(r.group, HALF, Math.min(fs, 22), true) }))],
                 }),
               ],
             }),
@@ -597,7 +647,7 @@ var BB = (function () {
         rows.push(
           new TableRow({
             cantSplit: true,
-            height: { value: 285, rule: HeightRule.ATLEAST },
+            height: { value: r[1].includes('\n') ? noteRowH : rowH, rule: HeightRule.EXACT },
             children: [r[0], r[1], r[2], r[3], '', '', '', ''].map((v, i) =>
               cell(v, i, { fill, bold: i === 3, color: i === 3 ? NAVY : undefined }),
             ),
@@ -616,12 +666,14 @@ var BB = (function () {
             new TableCell({
               width: { size: HALF, type: WidthType.DXA },
               borders: noB,
+              margins: { left: 0, right: 0, top: 0, bottom: 0 },
               children: [half(left), P(t('', { size: 2 }))],
             }),
             new TableCell({ width: { size: GAP, type: WidthType.DXA }, borders: noB, children: [P(t(''))] }),
             new TableCell({
               width: { size: HALF, type: WidthType.DXA },
               borders: noB,
+              margins: { left: 0, right: 0, top: 0, bottom: 0 },
               children: [half(right), P(t('', { size: 2 }))],
             }),
           ],
@@ -904,8 +956,13 @@ var BB = (function () {
           info(W_L, true),
           spacer(),
           outer,
-          new Paragraph({ children: [new PageBreak()] }),
-          P(t('SƠ ĐỒ ĐÁNH SỐ BÁO DANH – CHỖ NGỒI THÍ SINH', { size: 34, bold: true, color: '00A651' }), { al: C, b: 200 }),
+          // Sang trang bằng "ngắt trang trước đoạn" để Bảng 1 dài vừa 1 trang không sinh thêm trang trắng
+          new Paragraph({
+            pageBreakBefore: true,
+            alignment: C,
+            spacing: { before: 200, after: 0 },
+            children: [t('SƠ ĐỒ ĐÁNH SỐ BÁO DANH – CHỖ NGỒI THÍ SINH', { size: 34, bold: true, color: '00A651' })],
+          }),
           P(
             t(
               `Môn ${SUB}${TIME ? ' (' + TIME + ')' : ''}${ctx.khoi ? ' – Khối ' + ctx.khoi : ''} – Kiểm tra ${ctx.ky.charAt(0).toLowerCase() + ctx.ky.slice(1)}`,
