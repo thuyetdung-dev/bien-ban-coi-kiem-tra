@@ -52,7 +52,8 @@
     hshn: null, // danh sách học sinh hòa nhập
     pins: {}, // người thầy cô tự chọn: { tên: 'HL' | 'VP' }
     seatFile: null, // sơ đồ chỗ ngồi từ file tải lên { name, rows, cols }
-    tk: '', // thư ký hội đồng thi do BGH phân công (trống = người điều hành)
+    tk: '', // thư ký buổi thi = người ghi biên bản (trống = để chỗ ghi tay)
+    hd: '', // thư ký hội đồng thi do BGH phân công (trống = người điều hành)
   };
 
   /* ---------- Tiện ích hiển thị ---------- */
@@ -287,6 +288,7 @@
   const subjKeyOf = ses => 'subj_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
   const pinKeyOf = ses => 'pin_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
   const tkKeyOf = ses => 'tk_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
+  const hdKeyOf = ses => 'hd_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
   function pick(id, byUser) {
     state.ses = state.data.sessions.find(s => s.id === id);
     if (!state.ses) return;
@@ -297,10 +299,14 @@
     state.list = null;
     state.thay = {};
     state.tk = store.get(tkKeyOf(state.ses), '') || '';
+    // Thư ký hội đồng thi: buổi chưa nhập thì lấy tên nhập gần nhất (thường cả kỳ là một người)
+    const hdSaved = store.get(hdKeyOf(state.ses), null);
+    state.hd = (hdSaved == null ? store.get('hdLast', '') : hdSaved) || '';
     const pins = store.get(pinKeyOf(state.ses), {});
     state.pins = pins && typeof pins === 'object' ? pins : {};
     renderPins();
     $('tkInp').value = state.tk;
+    $('hdInp').value = state.hd;
     fillTeacherList();
     tkHelp();
     $('s3Err').hidden = true;
@@ -631,23 +637,40 @@
     toast('Đã bỏ file sơ đồ, biên bản dùng sơ đồ trang tự đánh số.');
     if (state.list) renderOut();
   });
-  /* ---------- Thư ký hội đồng thi ---------- */
+  /* ---------- Thư ký buổi thi (người ghi biên bản) và thư ký hội đồng thi ---------- */
   function tkHelp() {
     const dh = state.ses && state.ses.dh[0] ? (state.thay[state.ses.dh[0]] || { name: state.ses.dh[0] }).name : '';
     $('tkHelp').textContent = state.tk
-      ? `Biên bản sẽ ghi thư ký: ${state.tk}. Xóa tên để ghi lại người điều hành.`
-      : `Giáo viên do Ban Giám hiệu phân công. Để trống thì ghi người điều hành${dh ? ' (' + dh + ')' : ''}.`;
+      ? `Biên bản ghi Người ghi biên bản: ${state.tk}. Xóa tên để chừa chỗ ghi tay.`
+      : 'Gõ hoặc chọn tên; tên này in dưới chỗ ký Người ghi biên bản.';
+    $('hdHelp').textContent = state.hd
+      ? `Biên bản ghi Thư ký hội đồng thi: ${state.hd}. Xóa tên để ghi người điều hành.`
+      : `Tên này in dưới chỗ ký Thư ký hội đồng thi; để trống thì ghi người điều hành${dh ? ' (' + dh + ')' : ''}.`;
+  }
+  function nameFromInput(id) {
+    const raw = BB.norm($(id).value.normalize('NFC')).replace(/\s*\(.*\)$/, '');
+    const inFile = state.data && state.data.teachers.find(t => keyOf(t.name) === keyOf(raw));
+    return inFile ? inFile.name : raw;
   }
   $('tkInp').addEventListener('change', () => {
-    const raw = BB.norm($('tkInp').value.normalize('NFC')).replace(/\s*\(.*\)$/, '');
-    const inFile = state.data && state.data.teachers.find(t => keyOf(t.name) === keyOf(raw));
-    const name = inFile ? inFile.name : raw;
+    const name = nameFromInput('tkInp');
+    $('tkInp').value = name;
     if (name === state.tk) return;
     state.tk = name;
-    $('tkInp').value = name;
     if (state.ses) store.set(tkKeyOf(state.ses), name);
     tkHelp();
-    toast(name ? `Thư ký hội đồng thi: ${name}.` : 'Đã bỏ thư ký riêng, biên bản ghi người điều hành.');
+    toast(name ? `Người ghi biên bản: ${name}.` : 'Đã bỏ tên người ghi biên bản, biên bản chừa chỗ ghi tay.');
+    if (state.list) renderOut();
+  });
+  $('hdInp').addEventListener('change', () => {
+    const name = nameFromInput('hdInp');
+    $('hdInp').value = name;
+    if (name === state.hd) return;
+    state.hd = name;
+    if (state.ses) store.set(hdKeyOf(state.ses), name);
+    store.set('hdLast', name);
+    tkHelp();
+    toast(name ? `Thư ký hội đồng thi: ${name}.` : 'Đã bỏ thư ký hội đồng thi, biên bản ghi người điều hành.');
     if (state.list) renderOut();
   });
   ['school', 'hall'].forEach(id => $(id).addEventListener('change', () => store.set(id, $(id).value)));
@@ -702,6 +725,7 @@
       seatMode: seatMode(),
       seatFile: state.seatFile,
       tk: state.tk || '',
+      hd: state.hd || '',
       siSo: siSo(),
       hshn: hsOfSession(),
     };
