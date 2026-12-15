@@ -294,6 +294,7 @@ var BB = (function () {
     for (const [k, v] of SUBJ) if (l === k || l.startsWith(k + ' ') || l.startsWith(k)) return v;
     return norm(s);
   };
+  const subjectId = subject => subject.ca ? 'ca_' + subject.ca : subjKey(subject.name);
   const SUPPORT = /gdtc|thể dục|gdqp|tin/i;
 
   function autoAssign(session, opt) {
@@ -394,6 +395,36 @@ var BB = (function () {
   }
 
   /* ---------- Word ---------- */
+  function buildHandover(ctx, subjects, entries) {
+    const { Document, Paragraph, Table, TableRow, TableCell, WidthType } = docx;
+    const heading = text => new Paragraph({ text, heading: 'Heading2' });
+    const row = (columns, header = false) => new TableRow({
+      tableHeader: header,
+      cantSplit: true,
+      children: columns.map(text => new TableCell({ children: [new Paragraph(text)] })),
+    });
+    return new Document({
+      creator: ctx.school,
+      title: 'Bảng điều động giám thị',
+      styles: { default: { document: { run: { font: 'Times New Roman', size: 22 } } } },
+      sections: [{ children: [
+        new Paragraph(ctx.school),
+        heading('BẢNG ĐIỀU ĐỘNG GIÁM THỊ KHỐI 12'),
+        new Paragraph(ctx.ky + ' · ' + ctx.buoi + ' ' + ctx.dateShort),
+        new Paragraph('Điều hành: ' + ctx.dh + '    Thư ký: ' + ctx.tk),
+        ...subjects.map(s => new Paragraph(s.label + ' – ' + s.name + ' (' + s.time + ')')),
+        new Paragraph('Căn cứ kết quả bốc thăm. Giám thị ca 2 chờ tại văn phòng và lên phòng theo điều động. Giám thị chỉ gác ca 1 về văn phòng khi bàn giao xong.'),
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          rows: [
+            row(['Giám thị', ...subjects.map(s => s.label), 'Điều động'], true),
+            ...entries.map(e => row([e.name, e.first, e.second, e.movement])),
+          ],
+        }),
+      ] }],
+    });
+  }
+
   function buildDoc(ctx, subj) {
     const D = docx;
     const {
@@ -447,8 +478,9 @@ var BB = (function () {
       HD = norm(ctx.hd || ctx.dh || ''), // thư ký hội đồng thi (BGH phân công; trống = người điều hành như bản cũ)
       HD_NOTE = HD && !norm(ctx.hd || '') ? ' (Điều hành – Giám sát)' : '',
       GB = norm(ctx.tk || ''); // thư ký buổi thi = người ghi biên bản
-    const dateTxt = `${ctx.buoi} – ${ctx.thu}, ${ctx.dateLong}${ctx.khoi ? ' – Khối ' + ctx.khoi : ''}`;
-    const dateShort = `${ctx.buoi} – ${ctx.thu}, ${ctx.dateShort}${ctx.khoi ? ' – Khối ' + ctx.khoi : ''}`;
+    const slot = subj.label ? ' – ' + subj.label : '';
+    const dateTxt = `${ctx.buoi} – ${ctx.thu}, ${ctx.dateLong}${ctx.khoi ? ' – Khối ' + ctx.khoi : ''}${slot}`;
+    const dateShort = `${ctx.buoi} – ${ctx.thu}, ${ctx.dateShort}${ctx.khoi ? ' – Khối ' + ctx.khoi : ''}${slot}`;
 
     function header(W, L1) {
       return new Table({
@@ -861,7 +893,7 @@ var BB = (function () {
           [['TL'], ['TN']],
         ];
         // Học sinh vắng của môn này: { phòng: [SBD, …] }; có sĩ số thì tính luôn số hiện diện
-        const vang = (ctx.vang && ctx.vang[subjKey(subj.name)]) || {};
+        const vang = (ctx.vang && ctx.vang[subjectId(subj)]) || {};
         body = roomList.map((r, i) => {
           const ds = (vang[r.p] || []).map(norm).filter(Boolean);
           const ss = ctx.siSo[r.p] || '';
@@ -1025,8 +1057,9 @@ var BB = (function () {
     const hs = ctx.hshn || [];
     if (hs.length) {
       const k = subjKey(subj.name);
+      const groupedNames = subj.ca ? subj.name.split('/').map(subjKey) : [];
       const hc = [700, 3400, 1100, 2900, 1200, 1188];
-      const hh = ['STT', 'Họ và tên học sinh', 'Lớp', 'GV dạy môn ' + norm(subj.name), 'Phòng thi', 'Ghi chú'];
+      const hh = ['STT', 'Họ và tên học sinh', 'Lớp', subj.ca ? 'Giáo viên dạy các môn trong ca' : 'GV dạy môn ' + norm(subj.name), 'Phòng thi', 'Ghi chú'];
       const hRow = new TableRow({
         tableHeader: true,
         height: { value: 420, rule: HeightRule.ATLEAST },
@@ -1046,7 +1079,7 @@ var BB = (function () {
           new TableRow({
             cantSplit: true,
             height: { value: 400, rule: HeightRule.ATLEAST },
-            children: [String(i + 1), x.name, x.lop, x.gv[k] || (Object.keys(x.gv).length ? '—' : ''), '', ''].map(
+            children: [String(i + 1), x.name, x.lop, (subj.ca ? [...new Set(groupedNames.map(key => x.gv[key]).filter(Boolean))].join(', ') : x.gv[k] || (Object.keys(x.gv).length ? '—' : '')) || '', '', ''].map(
               (v, j) =>
                 new TableCell({
                   width: { size: hc[j], type: WidthType.DXA },
@@ -1297,7 +1330,10 @@ var BB = (function () {
   }
 
   function fileName(ctx, subj) {
-    return safeName(`Bien ban coi KT ${norm(subj.name)} ${ctx.buoi} ${ctx.dateShort.replace(/\//g, '-')}`) + '.docx';
+    return safeName(`Bien ban coi KT ${subj.label ? subj.label + ' ' : ''}${norm(subj.name)} ${ctx.buoi} ${ctx.dateShort.replace(/\//g, '-')}`) + '.docx';
+  }
+  function handoverName(ctx) {
+    return safeName(`Bang dieu dong giam thi K12 ${ctx.dateShort.replace(/\//g, '-')}`) + '.docx';
   }
   function zipName(ctx) {
     return safeName(`Bien ban coi KT ${ctx.buoi} ${ctx.dateShort.replace(/\//g, '-')}`) + '.zip';
@@ -1418,6 +1454,8 @@ var BB = (function () {
     ordered,
     groupOf,
     buildDoc,
+    buildHandover,
+    handoverName,
     fileName,
     zipName,
     seatGrid,
@@ -1425,6 +1463,7 @@ var BB = (function () {
     parseSeatFile,
     SEAT_MODES,
     subjKey,
+    subjectId,
     fmtShort,
     fmtLong,
     norm,
