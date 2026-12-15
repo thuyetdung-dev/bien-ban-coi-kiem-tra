@@ -46,6 +46,7 @@
   const state = {
     data: null, // kết quả đọc file PCCT
     ses: null, // buổi đang chọn
+    thay: {}, // người gác thay trong buổi: { tên người được phân công: { name, to } }
     list: null, // danh sách phân công của buổi
     subjects: [], // [{ name, time }]
     hshn: null, // danh sách học sinh hòa nhập
@@ -289,6 +290,7 @@
     state.subjects = Array.isArray(saved) && saved.length ? saved : state.subjects.length ? state.subjects.map(s => ({ ...s })) : [{ name: '', time: '' }, { name: '', time: '' }];
     renderSubjects();
     state.list = null;
+    state.thay = {};
     $('s3Err').hidden = true;
     step(3);
     if (byUser) scrollTo('s3');
@@ -386,15 +388,19 @@
     rows.forEach((t, i) => {
       const g = BB.groupOf(t.task);
       if (g !== lastG) {
-        html += `<tr class="g"><td colspan="5">${GROUPS[g]}</td></tr>`;
+        html += `<tr class="g"><td colspan="6">${GROUPS[g]}</td></tr>`;
         lastG = g;
       }
       const o = opts.includes(t.task) ? opts : [t.task, ...opts];
       const bad = !t.task || (/^P\.\d+$/.test(t.task) && count[t.task] > 1) || (/^P\.(\d+)$/.test(t.task) && +t.task.slice(2) > nRooms());
-      html += `<tr${bad ? ' class="bad"' : ''}><td>${i + 1}</td><td class="n">${esc(t.name)}</td><td data-l="Tổ">${esc(t.to)}</td><td class="v" data-l="Trong file">${esc(t.v)}</td>
-        <td class="task"><select data-idx="${t.idx}" aria-label="Nhiệm vụ của ${esc(t.name)}">${o.map(x => `<option${x === t.task ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></td></tr>`;
+      const th = state.thay[t.name];
+      const cls = [bad && 'bad', th && 'sub'].filter(Boolean).join(' ');
+      html += `<tr${cls ? ` class="${cls}"` : ''}><td>${i + 1}</td><td class="n">${th ? `<s>${esc(t.name)}</s> <span class="sub-tag">Gác thay: ${esc(th.name)}</span>` : esc(t.name)}</td><td data-l="Tổ">${esc(t.to)}</td><td class="v" data-l="Trong file">${esc(t.v)}</td>
+        <td class="task"><select data-idx="${t.idx}" aria-label="Nhiệm vụ của ${esc(t.name)}">${o.map(x => `<option${x === t.task ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></td>
+        <td class="thay" data-l="Người gác thay"><input list="gvList" data-thay="${esc(t.name)}" value="${th ? esc(th.name) : ''}" placeholder="Không có" autocomplete="off" aria-label="Người gác thay cho ${esc(t.name)}"></td></tr>`;
     });
     $('pcTable').tBodies[0].innerHTML = html;
+    fillTeacherList();
     renderStats();
   }
 
@@ -409,20 +415,55 @@
       stat(list.filter(t => /^ĐH/.test(t.task)).length, 'điều hành') +
       stat(list.filter(t => /^Trực đề/.test(t.task)).length, 'trực đề') +
       stat(`${roomsCovered}/${rooms}`, 'phòng có người coi', roomsCovered < rooms) +
-      stat(by(2).length, 'hành lang, văn phòng, khác');
+      stat(by(2).length, 'hành lang, văn phòng, khác') +
+      (Object.keys(state.thay).length ? stat(Object.keys(state.thay).length, 'người gác thay') : '');
     const w = BB.validate(list, rooms);
     // phòng vượt quá số phòng hiện tại (khi giảm số phòng sau khi phân công)
     list.forEach(t => {
       const m = /^P\.(\d+)$/.exec(t.task);
       if (m && +m[1] > rooms) w.push(`${t.name} đang coi ${t.task}, vượt quá số phòng (${rooms}).`);
     });
+    // một người không thể làm hai nhiệm vụ trong cùng buổi (ví dụ gác thay trong khi đã có phân công)
+    const seen = {};
+    listForWord().forEach(t => (seen[t.name.toLowerCase()] = [...(seen[t.name.toLowerCase()] || []), t]));
+    Object.values(seen)
+      .filter(a => a.length > 1)
+      .forEach(a => w.push(`${a[0].name} đang có ${a.length} nhiệm vụ trong buổi này (${a.map(t => t.task || 'chưa có').join(', ')}). Thầy cô chọn người gác thay khác.`));
     $('warn').innerHTML = w.length
       ? alertHtml('warn', 'Phân công còn chỗ cần sửa', `<ul>${w.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>Sửa ở cột Nhiệm vụ, hoặc bấm "Phân lại từ đầu".</p>`)
       : alertHtml('ok', `Đủ ${rooms} phòng, mỗi phòng một giáo viên.`, `<p>${list.length} giáo viên đều đã có nhiệm vụ.</p>`);
     return w;
   }
 
+  /* ---------- Người gác thay ---------- */
+  // Danh sách gợi ý: mọi giáo viên trong file, kèm tổ. Vẫn gõ được tên người không có trong file.
+  function fillTeacherList() {
+    const dl = $('gvList');
+    if (!state.data || dl.dataset.n === String(state.data.teachers.length)) return;
+    dl.innerHTML = state.data.teachers.map(t => `<option value="${esc(t.name)}">${esc(t.to)}</option>`).join('');
+    dl.dataset.n = String(state.data.teachers.length);
+  }
+  function setThay(orig, raw) {
+    const name = BB.norm(raw).replace(/\s*\(.*\)$/, '');
+    const prev = state.thay[orig];
+    if ((prev ? prev.name : '').toLowerCase() === name.toLowerCase()) return; // không đổi gì
+    if (!name || BB.norm(name).toLowerCase() === orig.toLowerCase()) {
+      if (state.thay[orig]) toast(`Đã bỏ người gác thay cho ${orig}.`);
+      delete state.thay[orig];
+    } else {
+      const inFile = state.data.teachers.find(t => t.name.toLowerCase() === name.toLowerCase());
+      state.thay[orig] = { name: inFile ? inFile.name : name, to: inFile ? inFile.to : '' };
+      toast(`${state.thay[orig].name} gác thay cho ${orig}.`);
+    }
+    renderTable();
+    renderOut();
+  }
   $('pcTable').addEventListener('change', e => {
+    const inp = e.target.closest('input[data-thay]');
+    if (inp) {
+      setThay(inp.dataset.thay, inp.value);
+      return;
+    }
     const s = e.target.closest('select[data-idx]');
     if (!s) return;
     const t = state.list.find(x => x.idx === +s.dataset.idx);
@@ -466,6 +507,14 @@
     else raw.forEach((v, i) => (out[i + 1] = v));
     return out;
   }
+  // Danh sách đưa vào biên bản: ai có người gác thay thì ghi tên người gác, kèm "(thay …)"
+  function listForWord() {
+    return state.list.map(t => {
+      const th = state.thay[t.name];
+      return th ? { ...t, name: th.name, to: th.to, orig: t.name } : t;
+    });
+  }
+
   function buildCtx() {
     const s = state.ses;
     return {
@@ -476,8 +525,8 @@
       dateShort: s.date ? BB.fmtShort(s.date) : '',
       dateLong: s.date ? BB.fmtLong(s.date) : '',
       khoi: s.khoi,
-      dh: s.dh[0] || '',
-      list: state.list,
+      dh: s.dh[0] ? (state.thay[s.dh[0]] || { name: s.dh[0] }).name : '',
+      list: listForWord(),
       rooms: nRooms(),
       seats: nSeats(),
       siSo: siSo(),
