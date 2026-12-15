@@ -50,6 +50,8 @@
     list: null, // danh sách phân công của buổi
     subjects: [], // [{ name, time }]
     hshn: null, // danh sách học sinh hòa nhập
+    pins: {}, // người thầy cô tự chọn: { tên: 'HL' | 'VP' }
+    seatFile: null, // sơ đồ chỗ ngồi từ file tải lên { name, rows, cols }
     tk: '', // thư ký hội đồng thi do BGH phân công (trống = người điều hành)
   };
 
@@ -283,6 +285,7 @@
   });
 
   const subjKeyOf = ses => 'subj_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
+  const pinKeyOf = ses => 'pin_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
   const tkKeyOf = ses => 'tk_' + (ses.date ? BB.fmtShort(ses.date) : '') + ses.buoi;
   function pick(id, byUser) {
     state.ses = state.data.sessions.find(s => s.id === id);
@@ -294,6 +297,9 @@
     state.list = null;
     state.thay = {};
     state.tk = store.get(tkKeyOf(state.ses), '') || '';
+    const pins = store.get(pinKeyOf(state.ses), {});
+    state.pins = pins && typeof pins === 'object' ? pins : {};
+    renderPins();
     $('tkInp').value = state.tk;
     fillTeacherList();
     tkHelp();
@@ -352,7 +358,7 @@
   const nRooms = () => clampInt($('rooms').value, 1, 80, 31);
   const nSeats = () => clampInt($('seats').value, 4, 48, 24);
 
-  function doAssign() {
+  function doAssign(quiet) {
     const subj = namedSubjects();
     if (!subj.length) {
       const box = $('s3Err');
@@ -362,15 +368,64 @@
       return;
     }
     $('s3Err').hidden = true;
-    state.list = BB.autoAssign(state.ses, { subjects: subj, extraTrucDe: 0, rooms: nRooms(), hallways: hallways() });
+    state.list = BB.autoAssign(state.ses, { subjects: subj, extraTrucDe: 0, rooms: nRooms(), hallways: hallways(), pins: state.pins });
     renderTable();
     renderOut();
     step(5);
-    scrollTo('s4');
+    if (quiet !== true) scrollTo('s4');
   }
-  $('assignBtn').addEventListener('click', doAssign);
+  $('assignBtn').addEventListener('click', () => doAssign());
+
+  /* ---------- Tự chọn người gác hành lang, văn phòng ---------- */
+  const isDh = t => /đh|điều hành/i.test(t.v);
+  function renderPins() {
+    if (!state.ses) return;
+    const people = state.ses.list.filter(t => !isDh(t));
+    const known = new Set(people.map(t => t.name));
+    Object.keys(state.pins).forEach(n => known.has(n) || delete state.pins[n]);
+    const btn = (t, k, label) =>
+      `<button type="button" class="pin-btn${state.pins[t.name] === k ? ' on' : ''}" data-pin="${k}" data-name="${esc(t.name)}" aria-pressed="${state.pins[t.name] === k}">${label}</button>`;
+    $('pinList').innerHTML = people
+      .map(t => `<div class="pin-row${state.pins[t.name] ? ' on' : ''}"><span class="pin-name">${esc(t.name)}<small>${esc(t.to)}</small></span>${btn(t, 'HL', 'Hành lang')}${btn(t, 'VP', 'Văn phòng')}</div>`)
+      .join('');
+    const v = Object.values(state.pins);
+    const nH = v.filter(x => x === 'HL').length,
+      nV = v.filter(x => x === 'VP').length,
+      nPos = hallways().length;
+    $('pinCount').textContent = nH || nV ? `(đã chọn ${nH} hành lang, ${nV} văn phòng)` : '';
+    let warn = '';
+    if (nH > nPos) warn = `Thầy cô chọn ${nH} người gác hành lang nhưng chỉ có ${nPos} vị trí hành lang. ${nH - nPos} người sau sẽ ghi "Hành lang". Thêm vị trí ở phần Thông tin khác nếu cần.`;
+    const free = people.length - nH - nV;
+    if (!warn && (nH || nV) && free < nRooms())
+      warn = `Sau khi chọn, chỉ còn ${Math.max(free, 0)} người để coi ${nRooms()} phòng. Thầy cô bỏ bớt người đã chọn hoặc giảm số phòng.`;
+    let box = $('pinWarn');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'pinWarn';
+      $('pinList').after(box);
+    }
+    box.innerHTML = warn ? alertHtml('warn', 'Cần xem lại', `<p>${esc(warn)}</p>`) : '';
+  }
+  $('pinList').addEventListener('click', e => {
+    const b = e.target.closest('button[data-pin]');
+    if (!b) return;
+    const name = b.dataset.name,
+      k = b.dataset.pin;
+    if (state.pins[name] === k) delete state.pins[name];
+    else state.pins[name] = k;
+    store.set(pinKeyOf(state.ses), state.pins);
+    renderPins();
+    const again = $('pinList').querySelector(`button[data-pin="${k}"][data-name="${CSS.escape(name)}"]`);
+    if (again) again.focus();
+    if (state.list) {
+      doAssign(true);
+      toast(state.pins[name] ? `${name}: ${k === 'HL' ? 'gác hành lang' : 'văn phòng'}. Đã phân công lại.` : `Đã bỏ chọn ${name}. Đã phân công lại.`);
+    }
+  });
+  $('hall').addEventListener('change', renderPins);
+  $('rooms').addEventListener('change', renderPins);
   $('reassign').addEventListener('click', () => {
-    doAssign();
+    doAssign(true);
     toast('Đã phân công lại từ đầu.');
   });
 
@@ -504,6 +559,8 @@
     $('hall').value = store.get('hall', $('hall').value);
     $('rooms').value = clampInt(store.get('rooms', 31), 1, 80, 31);
     $('seats').value = clampInt(store.get('seats', 24), 4, 48, 24);
+    const sf = store.get('seatFile', null);
+    state.seatFile = sf && Array.isArray(sf.rows) && sf.rows.length && sf.cols ? sf : null;
     const m = store.get('seatMode', 'zz');
     $('seatMode').value = BB.SEAT_MODES.includes(m) ? m : 'zz';
     seatPreview();
@@ -511,6 +568,26 @@
   /* ---------- Cách đánh số chỗ ngồi ---------- */
   const seatMode = () => (BB.SEAT_MODES.includes($('seatMode').value) ? $('seatMode').value : 'zz');
   function seatPreview() {
+    const F = state.seatFile;
+    $('seatMode').disabled = !!F;
+    $('seatFileClear').hidden = !F;
+    if (F) {
+      $('seatPrev').innerHTML = F.rows
+        .map(
+          r =>
+            `<div class="sp-row">${r
+              .map(c => {
+                const board = /bảng|bục/i.test(c.t);
+                const w = 30 * c.span + 4 * (c.span - 1);
+                return `<span class="${c.t ? (board ? 'b' : '') : 'e'}" style="width:${w}px" title="${esc(c.t)}">${esc(c.t.length > 4 && !board ? c.t.slice(0, 3) + '…' : c.t)}</span>`;
+              })
+              .join('')}</div>`,
+        )
+        .join('');
+      $('seatHelp').textContent = `Biên bản sẽ in sơ đồ theo file "${F.name}" (${F.rows.length} hàng × ${F.cols} cột). Bấm "Bỏ file sơ đồ" để quay lại sơ đồ trang tự đánh số.`;
+      return;
+    }
+    $('seatHelp').textContent = 'Hình trên là sơ đồ sẽ in trong biên bản (bảng ở phía trên)';
     const g = BB.seatGrid(nSeats(), seatMode());
     $('seatPrev').innerHTML =
       '<div class="sp-board">BẢNG</div>' +
@@ -522,6 +599,38 @@
     if (state.list) renderOut();
   });
   $('seats').addEventListener('input', seatPreview);
+  /* ---------- File sơ đồ chỗ ngồi có sẵn ---------- */
+  async function loadSeatFile(f) {
+    const msg = $('seatMsg');
+    if (libsReady().length) {
+      msg.innerHTML = alertHtml('err', 'Trang chưa tải xong.', '<p>Thầy cô đợi vài giây rồi chọn lại file.</p>');
+      return;
+    }
+    try {
+      const g = await BB.parseSeatFile(f.name, await readFile(f));
+      state.seatFile = { name: f.name, rows: g.rows, cols: g.cols };
+      store.set('seatFile', state.seatFile);
+      msg.innerHTML = '';
+      toast(`Đã đọc sơ đồ "${f.name}".`);
+    } catch (err) {
+      msg.innerHTML = errorHtml(err, 'Không đọc được file sơ đồ này.');
+    }
+    seatPreview();
+    if (state.list) renderOut();
+  }
+  $('seatFile').addEventListener('change', e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (f) loadSeatFile(f);
+  });
+  $('seatFileClear').addEventListener('click', () => {
+    state.seatFile = null;
+    store.set('seatFile', null);
+    $('seatMsg').innerHTML = '';
+    seatPreview();
+    toast('Đã bỏ file sơ đồ, biên bản dùng sơ đồ trang tự đánh số.');
+    if (state.list) renderOut();
+  });
   /* ---------- Thư ký hội đồng thi ---------- */
   function tkHelp() {
     const dh = state.ses && state.ses.dh[0] ? (state.thay[state.ses.dh[0]] || { name: state.ses.dh[0] }).name : '';
@@ -591,6 +700,7 @@
       rooms: nRooms(),
       seats: nSeats(),
       seatMode: seatMode(),
+      seatFile: state.seatFile,
       tk: state.tk || '',
       siSo: siSo(),
       hshn: hsOfSession(),
@@ -600,7 +710,7 @@
   function renderOut() {
     const subj = namedSubjects();
     const nHs = hsOfSession().length;
-    const parts = 'Bảng 1, sơ đồ chỗ ngồi, Bảng 2, Bảng 3' + (nHs ? `, danh sách ${nHs} HS hòa nhập` : '');
+    const parts = 'Bảng 1, ' + (state.seatFile ? 'sơ đồ theo file' : 'sơ đồ chỗ ngồi') + ', Bảng 2, Bảng 3' + (nHs ? `, danh sách ${nHs} HS hòa nhập` : '');
     $('outList').innerHTML = subj.length
       ? subj
           .map(
