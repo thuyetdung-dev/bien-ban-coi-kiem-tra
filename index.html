@@ -197,7 +197,15 @@ HL C – Lầu 3
 HL B – Lầu 1
 HL B – Lầu 2
 HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng là một chỗ giáo viên đứng giám sát hành lang, ví dụ "HL C – Lầu 1". Trang xếp người gác hành lang vào các chỗ này theo thứ tự từ trên xuống, ghi ở cột Nhiệm vụ của Bảng 1. Trang nhớ danh sách này cho lần sau.</p></div>
-          <div class="field"><label for="siso">Sĩ số các phòng <span class="tag">Không bắt buộc</span></label><textarea id="siso" rows="6" aria-describedby="sisoHelp" placeholder="Phòng nào cũng bằng nhau thì gõ một số, ví dụ: 24&#10;Khác nhau thì gõ lần lượt từ P.1, ví dụ: 24 24 23 22 …"></textarea><p class="help" id="sisoHelp">Số học sinh mỗi phòng, in vào cột Sĩ số của Bảng 3 (biên bản thu bài). Phòng nào cũng bằng nhau thì gõ một số; khác nhau thì gõ lần lượt từ P.1, cách nhau bằng dấu cách hoặc xuống dòng. Bỏ trống ô này thì cột Sĩ số in để trống, thầy cô ghi tay.</p><p class="help siso-check" id="sisoCheck" aria-live="polite"></p></div>
+          <div class="field"><label for="siso">Sĩ số các phòng <span class="tag">Không bắt buộc</span></label>
+            <div class="siso-tools">
+              <label class="btn btn-ghost btn-sm" for="rosterFile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m-4 4 4-4 4 4M5 15v4h14v-4"/></svg>Lấy từ danh sách thí sinh</label>
+              <input type="file" id="rosterFile" class="visually-hidden" accept=".xlsx,.xls,.xlsm">
+              <button type="button" class="btn btn-ghost btn-sm" id="sisoSeats">Điền theo số chỗ ngồi</button>
+              <a class="small" href="mau/DSTS_mau.xlsx" download>Tải file mẫu</a>
+            </div>
+            <div id="rosterMsg" aria-live="polite"></div>
+            <textarea id="siso" rows="6" aria-describedby="sisoHelp" placeholder="Ví dụ:&#10;P.1: 24&#10;P.2: 25&#10;P.3: 22&#10;Phòng nào cũng bằng nhau thì chỉ gõ một số, ví dụ: 24"></textarea><p class="help" id="sisoHelp">Số học sinh mỗi phòng, in vào cột Sĩ số của Bảng 3 (biên bản thu bài). Cách nhanh nhất: bấm "Lấy từ danh sách thí sinh" và chọn file Excel danh sách thí sinh theo phòng (có cột Phòng thi), trang tự đếm số học sinh từng phòng. Hoặc bấm "Điền theo số chỗ ngồi" nếu phòng nào cũng đủ chỗ. Gõ tay cũng được: mỗi dòng một phòng như "P.1: 24", hoặc "P.1 – P.10: 24" cho nhiều phòng cùng sĩ số. Bỏ trống thì cột Sĩ số in để trống, thầy cô ghi tay.</p><p class="help siso-check" id="sisoCheck" aria-live="polite"></p></div>
         </div>
       </details>
       <div class="alert alert-err" id="s3Err" role="alert" hidden></div>
@@ -267,6 +275,7 @@ HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng là một ch�
       <li><b>Tải file phân công.</b> File Excel có cột STT, Họ và tên giáo viên, Bộ môn; hàng ngày kiểm tra, hàng Sáng / Chiều; ô ghi <b>ĐH-GS</b> là người điều hành buổi đó, ô <b>X</b> là người coi kiểm tra. Hàng cuối ghi khối (K10, K11, K12) dưới từng buổi.</li>
       <li><b>Chọn buổi.</b> Chọn tên mình ở ô Giáo viên điều hành, hoặc chọn ngày, rồi bấm vào buổi cần làm.</li>
       <li><b>Nhập môn thi và giờ làm bài.</b> Kiểm tra lại số phòng, số chỗ ngồi. Mục "Thông tin in trên biên bản" có kỳ kiểm tra, tên trường, vị trí giám sát hành lang và sĩ số các phòng; mỗi ô có ghi rõ thông tin đó in ở đâu trong biên bản.</li>
+      <li><b>Sĩ số các phòng tự động.</b> Trong mục "Thông tin in trên biên bản", bấm "Lấy từ danh sách thí sinh" và chọn file Excel danh sách thí sinh của kỳ kiểm tra (mỗi dòng một học sinh, có cột Phòng thi và cột SBD hoặc Họ và tên; hoặc mỗi phòng một trang tính). Trang tự đếm sĩ số từng phòng và điền vào ô. Không có file thì bấm "Điền theo số chỗ ngồi", hoặc gõ mỗi dòng một phòng như "P.1: 24".</li>
       <li><b>Bấm Phân công tự động.</b> Người ĐH-GS làm điều hành, nhóm điều hành có X làm trực đề, giáo viên bộ môn GDTC, GDQP, Tin ưu tiên giám sát hành lang, còn lại coi phòng theo thứ tự trong file. Muốn đổi thì chọn lại ở cột Nhiệm vụ.</li>
       <li><b>Có người gác thay.</b> Ở dòng của giáo viên nhờ gác, gõ hoặc chọn tên người gác thay ở cột Người gác thay (người cùng tổ, tổ khác, hoặc người không có trong file đều được). Cột Tổ tự đổi sang môn của người gác thay (người không có trong file thì gõ môn vào ô ở cột Tổ). Biên bản sẽ ghi tên và môn của người gác thay, dòng dưới ghi "(thay …)", và người gác thay ký ở Bảng 2, Bảng 3. Muốn bỏ thì xóa tên trong ô.</li>
       <li><b>Sơ đồ chỗ ngồi và thư ký.</b> Ở bước 3 chọn cách đánh số báo danh (hàng ngang zíc-zắc, hàng ngang cùng chiều, dãy dọc, dãy dọc zíc-zắc); hình nhỏ bên dưới cho xem trước. Ô Thư ký buổi thi là người ghi biên bản, tên in dưới chỗ ký Người ghi biên bản. Ô Thư ký hội đồng thi là người Ban Giám hiệu phân công, tên in dưới chỗ ký Thư ký hội đồng thi; để trống thì ghi người điều hành như trước. Trang nhớ hai tên này riêng cho từng buổi.</li>

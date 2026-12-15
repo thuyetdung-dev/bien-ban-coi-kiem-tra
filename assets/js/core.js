@@ -1228,9 +1228,114 @@ var BB = (function () {
     return safeName(`Bien ban coi KT ${ctx.buoi} ${ctx.dateShort.replace(/\//g, '-')}`) + '.zip';
   }
 
+  /* ---------- Sĩ số các phòng ---------- */
+  const ROOM_RE = 'p(?:h[oòóỏõọ]ng)?\\s*\\.?\\s*(?:thi\\s*)?(?:s[oốồổỗộ]\\s*)?';
+  /**
+   * Đọc ô "Sĩ số các phòng". Hiểu được:
+   *  - một số cho mọi phòng: "24";
+   *  - lần lượt từ P.1: "24 24 23 …" (cách nhau bằng dấu cách, dấu phẩy hoặc xuống dòng);
+   *  - ghi kèm phòng: "P.1: 24", "Phòng 2 = 25", "P.3 22", cả khoảng "P.1 – P.10: 24".
+   * Trả về { phòng: 'sĩ số' }.
+   */
+  function parseSiSo(text, nRooms) {
+    const s = String(text == null ? '' : text).normalize('NFC');
+    const out = {};
+    const one = new RegExp('^' + ROOM_RE + '(\\d+)(?:\\s*(?:-|–|—|đến|tới)\\s*(?:' + ROOM_RE + ')?(\\d+))?\\s*[:=]?\\s*(\\d+)\\s*(?:hs|học sinh|em)?\\.?$', 'i');
+    const parts = s.split(/[\n;,]+/).map(x => x.trim()).filter(Boolean);
+    let labeled = false;
+    parts.forEach(x => {
+      const m = x.match(one);
+      if (!m) return;
+      labeled = true;
+      const a = +m[1],
+        b = m[2] ? +m[2] : a;
+      for (let i = Math.min(a, b); i <= Math.max(a, b) && i <= 200; i++) if (i > 0) out[i] = String(+m[3]);
+    });
+    if (labeled) return out;
+    const raw = s.match(/\d+/g) || [];
+    if (raw.length === 1) for (let i = 1; i <= (nRooms || 0); i++) out[i] = raw[0];
+    else raw.forEach((v, i) => (out[i + 1] = v));
+    return out;
+  }
+
+  /**
+   * Đọc file danh sách thí sinh (Excel) để đếm sĩ số từng phòng.
+   * Cách 1: một trang tính có cột "Phòng thi" (mỗi dòng một học sinh).
+   * Cách 2: mỗi phòng một trang tính (tên trang có số phòng), có cột SBD hoặc Họ tên.
+   * Trả về { rooms: [{ p, label, n }], total, how }.
+   */
+  function parseRoster(arrayBuffer) {
+    const wb = readWorkbook(arrayBuffer);
+    const isRoom = x => /^(phòng|p\.?\s*thi|phòng thi|số phòng|phòng kiểm tra|phòng kt)$/.test(x) || /^phòng (thi|kiểm tra|kt)\b/.test(x);
+    const isId = x => /^(sbd|số báo danh|số bd|họ và tên|họ tên|họ và tên học sinh|họ tên học sinh|họ và tên thí sinh|họ tên thí sinh|mã học sinh|mã hs)$/.test(x);
+    const findHead = rows => {
+      for (let r = 0; r < Math.min(rows.length, 30); r++) {
+        let roomC = -1,
+          idC = -1;
+        (rows[r] || []).forEach((v, c) => {
+          const x = low(v).replace(/\s*\(.*\)$/, '');
+          if (!x || x.length > 40) return;
+          if (roomC < 0 && isRoom(x)) roomC = c;
+          if (idC < 0 && isId(x)) idC = c;
+        });
+        if (idC >= 0 || roomC >= 0) return { r, roomC, idC };
+      }
+      return null;
+    };
+    const roomNo = v => {
+      const m = norm(v).match(/\d+/);
+      return m ? +m[0] : null;
+    };
+    const finish = (list, how) => {
+      // Đổi nhãn phòng thành P.1, P.2…: dùng số trong nhãn; nếu nhãn không có số hoặc trùng số thì đánh theo thứ tự
+      const nums = list.map(x => roomNo(x.label));
+      const ok = nums.every(n => n && n > 0 && n <= 200) && new Set(nums).size === nums.length;
+      const rooms = list.map((x, i) => ({ p: ok ? nums[i] : i + 1, label: x.label, n: x.n }));
+      rooms.sort((a, b) => a.p - b.p);
+      return { rooms, total: rooms.reduce((t, x) => t + x.n, 0), how, byOrder: !ok };
+    };
+    // Cách 1: cột Phòng thi
+    for (const sn of wb.SheetNames) {
+      const rows = sheetRows(wb, sn);
+      const h = findHead(rows);
+      if (!h || h.roomC < 0) continue;
+      const map = new Map();
+      for (let r = h.r + 1; r < rows.length; r++) {
+        const row = rows[r] || [];
+        const room = norm(row[h.roomC]);
+        if (!room || isRoom(low(room))) continue;
+        if (h.idC >= 0 && !norm(row[h.idC])) continue;
+        if (h.idC >= 0 && isId(low(row[h.idC]))) continue;
+        map.set(room, (map.get(room) || 0) + 1);
+      }
+      if (map.size) return finish([...map].map(([label, n]) => ({ label, n })), 'column');
+    }
+    // Cách 2: mỗi phòng một trang tính
+    const list = [];
+    for (const sn of wb.SheetNames) {
+      if (roomNo(sn) == null) continue;
+      const rows = sheetRows(wb, sn);
+      const h = findHead(rows);
+      if (!h || h.idC < 0) continue;
+      let n = 0;
+      for (let r = h.r + 1; r < rows.length; r++) {
+        const v = norm((rows[r] || [])[h.idC]);
+        if (v && !isId(low(v)) && !/^(tổng|cộng|danh sách)/i.test(v)) n++;
+      }
+      if (n) list.push({ label: sn, n });
+    }
+    if (list.length) return finish(list, 'sheets');
+    throw new UserError(
+      'Không thấy cột "Phòng thi" trong file danh sách thí sinh.',
+      'File cần có hàng tiêu đề với cột "Phòng thi" (hoặc "Phòng") và cột "SBD" hoặc "Họ và tên", mỗi dòng một học sinh. Hoặc mỗi phòng một trang tính, tên trang có số phòng (ví dụ P01). Thầy cô xem file mẫu.',
+    );
+  }
+
   return {
     parse,
     parseHSHN,
+    parseSiSo,
+    parseRoster,
     autoAssign,
     validate,
     ordered,

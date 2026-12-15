@@ -698,39 +698,83 @@
      Bước 5 – xuất biên bản
      ========================================================= */
   function siSo() {
-    const raw = $('siso').value.match(/\d+/g) || [];
-    const out = {};
-    if (raw.length === 1) for (let i = 1; i <= nRooms(); i++) out[i] = raw[0];
-    else raw.forEach((v, i) => (out[i + 1] = v));
-    return out;
+    return BB.parseSiSo($('siso').value, nRooms());
   }
   // Dòng nhắc dưới ô Sĩ số: trang đã hiểu sĩ số thế nào
   function sisoCheck() {
     const el = $('sisoCheck');
-    const raw = $('siso').value.match(/\d+/g) || [];
     const n = nRooms();
+    const map = siSo();
+    const keys = Object.keys(map)
+      .map(Number)
+      .sort((a, b) => a - b);
     el.classList.remove('warn');
-    if (!raw.length) {
+    if (!keys.length) {
       el.textContent = '';
       return;
     }
-    if (raw.length === 1) {
-      el.textContent = `Trang hiểu: cả ${n} phòng đều có ${raw[0]} học sinh.`;
+    const inRange = keys.filter(k => k <= n);
+    const vals = new Set(inRange.map(k => map[k]));
+    if (inRange.length === n && vals.size === 1) {
+      el.textContent = `Trang hiểu: cả ${n} phòng đều có ${map[keys[0]]} học sinh.`;
       return;
     }
-    const show = raw.slice(0, 4).map((v, i) => `P.${i + 1} = ${v}`).join(', ') + (raw.length > 4 ? ', …' : '');
-    let msg = `Trang hiểu: ${show} (đã nhập ${raw.length} phòng`;
-    if (raw.length < n) {
-      msg += `, còn ${n - raw.length} phòng chưa có sĩ số sẽ để trống).`;
-      el.classList.add('warn');
-    } else if (raw.length > n) {
-      msg += `, nhiều hơn ${n} phòng thi; số thừa không dùng).`;
-      el.classList.add('warn');
-    } else msg += ', đủ các phòng).';
-    el.textContent = msg;
+    const show = keys.slice(0, 4).map(k => `P.${k} = ${map[k]}`).join(', ') + (keys.length > 4 ? ', …' : '');
+    const notes = [];
+    if (inRange.length < n) notes.push(`còn ${n - inRange.length} phòng chưa có sĩ số sẽ để trống`);
+    if (keys.length > inRange.length) notes.push(`có phòng lớn hơn P.${n} nên không dùng`);
+    el.textContent = `Trang hiểu: ${show} (${inRange.length}/${n} phòng có sĩ số${notes.length ? ', ' + notes.join(', ') : ''}).`;
+    if (notes.length) el.classList.add('warn');
+  }
+  // Ghi sĩ số vào ô: phòng nào cũng bằng nhau thì một số, khác nhau thì mỗi dòng "P.x: n"
+  function fillSiSo(map) {
+    const keys = Object.keys(map)
+      .map(Number)
+      .sort((a, b) => a - b);
+    const vals = new Set(keys.map(k => map[k]));
+    const n = nRooms();
+    const full = keys.length === n && keys.every((k, i) => k === i + 1);
+    $('siso').value = full && vals.size === 1 ? String(map[keys[0]]) : keys.map(k => `P.${k}: ${map[k]}`).join('\n');
+    sisoCheck();
   }
   $('siso').addEventListener('input', sisoCheck);
   $('rooms').addEventListener('change', sisoCheck);
+  $('sisoSeats').addEventListener('click', () => {
+    const v = nSeats();
+    const map = {};
+    for (let i = 1; i <= nRooms(); i++) map[i] = String(v);
+    fillSiSo(map);
+    $('rosterMsg').innerHTML = '';
+    toast(`Đã điền sĩ số ${v} cho cả ${nRooms()} phòng (theo số chỗ ngồi).`);
+  });
+  $('rosterFile').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    const msg = $('rosterMsg');
+    if (libsReady().length) {
+      msg.innerHTML = alertHtml('err', 'Trang chưa tải xong.', '<p>Thầy cô đợi vài giây rồi chọn lại file.</p>');
+      return;
+    }
+    try {
+      checkExcelFile(f);
+      const res = BB.parseRoster(await readFile(f));
+      const map = {};
+      res.rooms.forEach(r => (map[r.p] = String(r.n)));
+      fillSiSo(map);
+      const n = nRooms();
+      const notes = [];
+      if (res.byOrder) notes.push('Tên phòng trong file không có số rõ ràng nên trang đánh P.1, P.2… theo thứ tự xuất hiện trong file.');
+      if (res.rooms.length !== n) notes.push(`File có ${res.rooms.length} phòng, còn ô Số phòng thi đang là ${n}. Thầy cô kiểm tra lại số phòng.`);
+      msg.innerHTML = alertHtml(
+        notes.length ? 'warn' : 'ok',
+        `Đã đếm sĩ số ${res.rooms.length} phòng, tổng ${res.total} học sinh`,
+        `<p>${esc(f.name)}</p>` + notes.map(x => `<p>${esc(x)}</p>`).join(''),
+      );
+    } catch (err) {
+      msg.innerHTML = errorHtml(err, 'Không đọc được file danh sách thí sinh.');
+    }
+  });
   // Danh sách đưa vào biên bản: ai có người gác thay thì ghi tên người gác, kèm "(thay …)"
   function listForWord() {
     return state.list.map(t => {
