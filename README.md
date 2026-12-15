@@ -12,12 +12,25 @@ Công cụ web miễn phí giúp giáo viên điều hành kỳ kiểm tra tạo
 
 ## Cách dùng
 
-1. Tải file Excel phân công coi kiểm tra toàn trường (có cột Họ và tên, Bộ môn, các buổi Sáng/Chiều; ô "ĐH-GS" đánh dấu người điều hành).
+1. Tải file Excel phân công coi kiểm tra toàn trường (có cột Họ và tên, Bộ môn, các buổi Sáng/Chiều; ô "ĐH-GS" đánh dấu người điều hành). Chưa có file thì tải [file mẫu](mau/PCCT_mau.xlsx) để xem cấu trúc.
 2. Chọn tên giáo viên điều hành hoặc chọn ngày, rồi chọn buổi.
 3. Nhập môn thi và giờ làm bài, chỉnh số phòng nếu cần.
-4. Bấm "Phân công tự động", sửa lại nhiệm vụ nếu muốn.
+4. Bấm "Phân công tự động", sửa lại nhiệm vụ nếu muốn. Trang tự báo phòng còn thiếu hoặc bị trùng.
 5. Tải file Word cho từng môn hoặc tải tất cả (.zip).
 
-Mọi file được xử lý ngay trên máy người dùng, không gửi lên máy chủ nào.
+Mọi file được xử lý ngay trên máy người dùng, không gửi lên máy chủ nào. Trang nhớ lựa chọn lần trước (môn, số phòng, người điều hành) ngay trên trình duyệt; nút "Xóa dữ liệu đã lưu" ở cuối trang để làm lại từ đầu.
+
+## Cấu trúc thư mục
+
+| Tệp | Nội dung |
+| --- | --- |
+| `index.html` | Khung trang |
+| `assets/css/app.css` | Giao diện (sáng/tối, điện thoại) |
+| `assets/js/core.js` | Đọc file Excel, phân công, tạo file Word |
+| `assets/js/app.js` | Các bước trên trang |
+| `assets/vendor/` | Thư viện đọc Excel, tạo Word, nén zip (kèm sẵn, không cần mạng ngoài) |
+| `mau/` | File mẫu với tên giả |
+
+Trang là tệp tĩnh, chạy trên GitHub Pages, không cần cài đặt.
 
 Tác giả: Hồ Thuyết Dũng – Tổ Toán, Trường THPT Phan Đăng Lưu, TP. Hồ Chí Minh.
