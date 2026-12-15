@@ -404,7 +404,7 @@
       nPos = hallways().length;
     $('pinCount').textContent = nH || nV ? `(đã chọn ${nH} hành lang, ${nV} văn phòng)` : '';
     let warn = '';
-    if (nH > nPos) warn = `Thầy cô chọn ${nH} người gác hành lang nhưng chỉ có ${nPos} vị trí hành lang. ${nH - nPos} người sau sẽ ghi "Hành lang". Thêm vị trí ở phần Thông tin khác nếu cần.`;
+    if (nH > nPos) warn = `Thầy cô chọn ${nH} người gác hành lang nhưng chỉ có ${nPos} vị trí hành lang. ${nH - nPos} người sau sẽ ghi "Hành lang". Thêm vị trí ở mục Thông tin in trên biên bản nếu cần.`;
     const free = people.length - nH - nV;
     if (!warn && (nH || nV) && free < nRooms())
       warn = `Sau khi chọn, chỉ còn ${Math.max(free, 0)} người để coi ${nRooms()} phòng. Thầy cô bỏ bớt người đã chọn hoặc giảm số phòng.`;
@@ -704,6 +704,33 @@
     else raw.forEach((v, i) => (out[i + 1] = v));
     return out;
   }
+  // Dòng nhắc dưới ô Sĩ số: trang đã hiểu sĩ số thế nào
+  function sisoCheck() {
+    const el = $('sisoCheck');
+    const raw = $('siso').value.match(/\d+/g) || [];
+    const n = nRooms();
+    el.classList.remove('warn');
+    if (!raw.length) {
+      el.textContent = '';
+      return;
+    }
+    if (raw.length === 1) {
+      el.textContent = `Trang hiểu: cả ${n} phòng đều có ${raw[0]} học sinh.`;
+      return;
+    }
+    const show = raw.slice(0, 4).map((v, i) => `P.${i + 1} = ${v}`).join(', ') + (raw.length > 4 ? ', …' : '');
+    let msg = `Trang hiểu: ${show} (đã nhập ${raw.length} phòng`;
+    if (raw.length < n) {
+      msg += `, còn ${n - raw.length} phòng chưa có sĩ số sẽ để trống).`;
+      el.classList.add('warn');
+    } else if (raw.length > n) {
+      msg += `, nhiều hơn ${n} phòng thi; số thừa không dùng).`;
+      el.classList.add('warn');
+    } else msg += ', đủ các phòng).';
+    el.textContent = msg;
+  }
+  $('siso').addEventListener('input', sisoCheck);
+  $('rooms').addEventListener('change', sisoCheck);
   // Danh sách đưa vào biên bản: ai có người gác thay thì ghi tên người gác, kèm "(thay …)"
   function listForWord() {
     return state.list.map(t => {
@@ -907,6 +934,38 @@
       setBusy(b, false);
     }
   });
+
+  /* ---------- Xem toàn màn hình ---------- */
+  (() => {
+    const btn = $('fsBtn');
+    const d = document;
+    const el = d.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    const exit = d.exitFullscreen || d.webkitExitFullscreen;
+    const enabled = d.fullscreenEnabled || d.webkitFullscreenEnabled;
+    if (!req || !exit || !enabled) return; // trình duyệt không hỗ trợ (ví dụ Safari trên iPhone): ẩn nút
+    btn.hidden = false;
+    const isFs = () => !!(d.fullscreenElement || d.webkitFullscreenElement);
+    const sync = () => {
+      const on = isFs();
+      const label = on ? 'Thoát toàn màn hình' : 'Xem toàn màn hình';
+      btn.setAttribute('aria-label', label);
+      btn.title = label + (on ? ' (hoặc bấm Esc)' : '');
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    };
+    btn.addEventListener('click', () => {
+      try {
+        const r = isFs() ? exit.call(d) : req.call(el);
+        if (r && r.catch) r.catch(() => toast('Trình duyệt chưa cho xem toàn màn hình. Thầy cô có thể bấm phím F11.'));
+      } catch (e) {
+        toast('Trình duyệt chưa cho xem toàn màn hình. Thầy cô có thể bấm phím F11.');
+      }
+    });
+    d.addEventListener('fullscreenchange', sync);
+    d.addEventListener('webkitfullscreenchange', sync);
+    sync();
+  })();
 
   /* ---------- Giao diện sáng / tối, xóa dữ liệu đã nhớ ---------- */
   $('themeBtn').addEventListener('click', () => {

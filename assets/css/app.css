@@ -117,6 +117,10 @@ svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; s
 .topnav a:hover { background: var(--surface-2); }
 .icon-btn { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); cursor: pointer; }
 .icon-btn:hover { background: var(--surface-2); }
+#fsBtn .fs-off { display: none; }
+#fsBtn.is-on .fs-on { display: none; }
+#fsBtn.is-on .fs-off { display: inline; }
+#fsBtn.is-on { color: var(--primary); border-color: var(--primary); }
 
 /* ---------- Phần giới thiệu ---------- */
 .hero { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 24px; align-items: end; padding: 36px 0 24px; }
@@ -248,6 +252,11 @@ input[aria-invalid='true'] { border-color: var(--danger); }
 .more[open] { padding-bottom: 16px; }
 .more summary { cursor: pointer; font-weight: 600; min-height: 46px; display: flex; align-items: center; font-size: 15px; color: var(--ink-2); }
 .more .grid-2 { margin-top: 8px; }
+.more summary .sum-text { display: grid; gap: 2px; padding: 8px 0; }
+.more summary .sum-text small { font-weight: 400; font-size: 13.5px; color: var(--muted); line-height: 1.4; }
+.siso-check:empty { display: none; }
+.siso-check { color: var(--ok); }
+.siso-check.warn { color: var(--warn, #b45309); }
 
 /* ---------- Bước 4: bảng phân công ---------- */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
