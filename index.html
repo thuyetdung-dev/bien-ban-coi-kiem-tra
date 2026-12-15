@@ -148,6 +148,24 @@
         <div class="field"><label for="rooms">Số phòng thi</label><input id="rooms" type="number" min="1" max="80" value="31" inputmode="numeric"><p class="help">Từ 1 đến 80 phòng</p></div>
         <div class="field"><label for="seats">Số chỗ ngồi mỗi phòng (sơ đồ)</label><input id="seats" type="number" min="4" max="48" value="24" inputmode="numeric"><p class="help">Từ 4 đến 48 chỗ</p></div>
       </div>
+      <div class="grid-2 mt">
+        <div class="field">
+          <label for="seatMode">Cách đánh số báo danh trong phòng</label>
+          <select id="seatMode">
+            <option value="zz">Hàng ngang zíc-zắc (1→4, rồi 8←5)</option>
+            <option value="ngang">Hàng ngang cùng chiều (1→4, rồi 5→8)</option>
+            <option value="doc">Dãy bàn dọc, từ trên xuống từng dãy</option>
+            <option value="doczz">Dãy bàn dọc zíc-zắc (xuống rồi lên)</option>
+          </select>
+          <div class="seat-prev" id="seatPrev" aria-hidden="true"></div>
+          <p class="help">Hình trên là sơ đồ sẽ in trong biên bản (bảng ở phía trên)</p>
+        </div>
+        <div class="field">
+          <label for="tkInp">Thư ký hội đồng thi của buổi</label>
+          <input id="tkInp" list="gvList" autocomplete="off" placeholder="Để trống: ghi người điều hành">
+          <p class="help" id="tkHelp">Giáo viên do Ban Giám hiệu phân công. Gõ hoặc chọn tên; để trống thì ghi người điều hành.</p>
+        </div>
+      </div>
       <details class="more">
         <summary>Thông tin khác: kỳ kiểm tra, tên trường, hành lang, sĩ số</summary>
         <div class="grid-2">
@@ -219,6 +237,7 @@ HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng một vị tr�
       <li><b>Nhập môn thi và giờ làm bài.</b> Kiểm tra lại số phòng, số chỗ ngồi. Phần "Thông tin khác" có tên trường, vị trí hành lang và sĩ số.</li>
       <li><b>Bấm Phân công tự động.</b> Người ĐH-GS làm điều hành, nhóm điều hành có X làm trực đề, giáo viên bộ môn GDTC, GDQP, Tin ưu tiên giám sát hành lang, còn lại coi phòng theo thứ tự trong file. Muốn đổi thì chọn lại ở cột Nhiệm vụ.</li>
       <li><b>Có người gác thay.</b> Ở dòng của giáo viên nhờ gác, gõ hoặc chọn tên người gác thay ở cột Người gác thay (người cùng tổ, tổ khác, hoặc người không có trong file đều được). Cột Tổ tự đổi sang môn của người gác thay (người không có trong file thì gõ môn vào ô ở cột Tổ). Biên bản sẽ ghi tên và môn của người gác thay, dòng dưới ghi "(thay …)", và người gác thay ký ở Bảng 2, Bảng 3. Muốn bỏ thì xóa tên trong ô.</li>
+      <li><b>Sơ đồ chỗ ngồi và thư ký.</b> Ở bước 3 chọn cách đánh số báo danh (hàng ngang zíc-zắc, hàng ngang cùng chiều, dãy dọc, dãy dọc zíc-zắc); hình nhỏ bên dưới cho xem trước. Ô Thư ký hội đồng thi ghi giáo viên do Ban Giám hiệu phân công cho buổi đó; để trống thì biên bản ghi người điều hành như trước.</li>
       <li><b>Tải file Word</b> cho từng môn, hoặc tải tất cả trong một file .zip.</li>
     </ol>
     <p class="muted small">Trang nhớ tên trường, vị trí hành lang, số phòng và môn thi của từng buổi trên trình duyệt này để lần sau đỡ nhập lại. <button type="button" class="linklike" id="resetBtn">Xóa các thông tin đã nhớ</button></p>

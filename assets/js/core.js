@@ -420,7 +420,8 @@ var BB = (function () {
     const W_L = 15638,
       W_P = 10488;
     const SUB = norm(subj.name).toUpperCase(),
-      TIME = norm(subj.time);
+      TIME = norm(subj.time),
+      TK = norm(ctx.tk || ctx.dh || '');
     const dateTxt = `${ctx.buoi} – ${ctx.thu}, ${ctx.dateLong}${ctx.khoi ? ' – Khối ' + ctx.khoi : ''}`;
     const dateShort = `${ctx.buoi} – ${ctx.thu}, ${ctx.dateShort}${ctx.khoi ? ' – Khối ' + ctx.khoi : ''}`;
 
@@ -485,7 +486,7 @@ var BB = (function () {
         rows.push(
           new TableRow({
             children: [
-              ic([k('Thư ký hội đồng thi: '), t(ctx.dh ? ctx.dh + ' (Điều hành – Giám sát)' : '')], h),
+              ic([k('Thư ký hội đồng thi: '), t(TK ? TK + (ctx.tk ? '' : ' (Điều hành – Giám sát)') : '')], h),
               ic([k('Người ghi biên bản: '), t('.................................................................')], W - h),
             ],
           }),
@@ -663,29 +664,46 @@ var BB = (function () {
         DC.map((_, i) => dcell(i, '')),
       ),
     ];
+    const mode = SEAT_MODES.includes(ctx.seatMode) ? ctx.seatMode : 'zz';
+    const grid = seatGrid(seats, mode);
+    const byCol = mode === 'doc' || mode === 'doczz';
     for (let k = 0; k < nr; k++) {
-      const b = k * 4;
-      const nums = k % 2 === 0 ? [b + 1, b + 2, b + 3, b + 4] : [b + 4, b + 3, b + 2, b + 1];
-      const lab = v => (v <= seats ? String(v) : '');
-      const ar = k % 2 === 0 ? '→' : '←';
+      const nums = grid[k];
+      const lab = v => (v ? String(v) : '');
+      const ar = byCol ? '' : mode === 'ngang' || k % 2 === 0 ? '→' : '←';
+      // kiểu hàng ngang cùng chiều: không vẽ mũi tên giữa hai chỗ trống
+      const arL = mode === 'ngang' && !(nums[0] && nums[1]) ? '' : ar,
+        arR = mode === 'ngang' && !(nums[2] && nums[3]) ? '' : ar;
       dRows.push(
         R(rh[0], [
-          dcell(0, lab(nums[0]), { desk: nums[0] <= seats, fill: nums[0] <= seats ? LIGHT : undefined }),
-          dcell(1, ar, { arrow: true }),
-          dcell(2, lab(nums[1]), { desk: nums[1] <= seats, fill: nums[1] <= seats ? LIGHT : undefined }),
+          dcell(0, lab(nums[0]), { desk: !!nums[0], fill: nums[0] ? LIGHT : undefined }),
+          dcell(1, arL, { arrow: true }),
+          dcell(2, lab(nums[1]), { desk: !!nums[1], fill: nums[1] ? LIGHT : undefined }),
           dcell(3, ''),
-          dcell(4, lab(nums[2]), { desk: nums[2] <= seats, fill: nums[2] <= seats ? LIGHT : undefined }),
-          dcell(5, ar, { arrow: true }),
-          dcell(6, lab(nums[3]), { desk: nums[3] <= seats, fill: nums[3] <= seats ? LIGHT : undefined }),
+          dcell(4, lab(nums[2]), { desk: !!nums[2], fill: nums[2] ? LIGHT : undefined }),
+          dcell(5, arR, { arrow: true }),
+          dcell(6, lab(nums[3]), { desk: !!nums[3], fill: nums[3] ? LIGHT : undefined }),
         ]),
       );
-      if (k < nr - 1)
+      if (k < nr - 1) {
+        // mũi tên giữa hai hàng bàn
+        const down = i => {
+          if (i % 2) return '';
+          const c = i / 2;
+          if (byCol) {
+            if (!nums[c] || !grid[k + 1][c]) return '';
+            return mode === 'doczz' && c % 2 === 1 ? '↑' : '↓';
+          }
+          if (mode === 'ngang') return '';
+          return (k % 2 === 0 && i === 6) || (k % 2 === 1 && i === 0) ? '↓' : '';
+        };
         dRows.push(
           R(
             rh[1],
-            DC.map((_, i) => dcell(i, (k % 2 === 0 && i === 6) || (k % 2 === 1 && i === 0) ? '↓' : '', { arrow: true })),
+            DC.map((_, i) => dcell(i, down(i), { arrow: true })),
           ),
         );
+      }
     }
     const diag = new Table({
       layout: TableLayoutType.FIXED,
@@ -811,7 +829,7 @@ var BB = (function () {
                 children: [
                   P(t('THƯ KÝ HỘI ĐỒNG THI', { bold: true, size: 23 }), { al: C, b: 140 }),
                   P(t('(Ký và ghi rõ họ tên)', { italics: true, size: 20 }), { al: C, a: 700 }),
-                  P(t(ctx.dh || '', { bold: true, size: 23 }), { al: C }),
+                  P(t(TK, { bold: true, size: 23 }), { al: C }),
                 ],
               }),
               new TableCell({
@@ -856,10 +874,7 @@ var BB = (function () {
           P(
             [
               t('Cách đánh số: ', { bold: true, color: NAVY, size: 24 }),
-              t(
-                `số báo danh chạy theo hình zíc-zắc – hàng 1 từ trái sang phải (1 → 4), hàng 2 quay ngược từ phải sang trái (5 → 8), cứ thế đến số ${last}.`,
-                { size: 24 },
-              ),
+              t(seatText(last, mode), { size: 24 }),
             ],
             { al: C, b: 300 },
           ),
@@ -964,6 +979,38 @@ var BB = (function () {
       .replace(/[^A-Za-z0-9 ._-]/g, '')
       .replace(/\s+/g, '_');
 
+  /* Sơ đồ chỗ ngồi: 4 dãy bàn, trả về các hàng (từ bàn đầu), mỗi hàng 4 số (0 = chỗ trống) */
+  const SEAT_MODES = ['zz', 'ngang', 'doc', 'doczz'];
+  function seatGrid(seatsIn, mode) {
+    const seats = Math.max(4, seatsIn || 24),
+      nr = Math.ceil(seats / 4);
+    const g = [];
+    for (let r = 0; r < nr; r++) {
+      const row = [];
+      for (let c = 0; c < 4; c++) {
+        let v;
+        if (mode === 'ngang') v = r * 4 + c + 1;
+        else if (mode === 'doc') v = c * nr + r + 1;
+        else if (mode === 'doczz') v = c * nr + (c % 2 === 0 ? r : nr - 1 - r) + 1;
+        else v = r * 4 + (r % 2 === 0 ? c : 3 - c) + 1;
+        row.push(v <= seats ? v : 0);
+      }
+      g.push(row);
+    }
+    return g;
+  }
+  function seatText(seatsIn, mode) {
+    const seats = Math.max(4, seatsIn || 24),
+      nr = Math.ceil(seats / 4);
+    if (mode === 'ngang')
+      return `số báo danh chạy theo hàng ngang, hàng nào cũng từ trái sang phải – hàng 1 (1 → 4), hàng 2 (5 → 8), cứ thế đến số ${seats}.`;
+    if (mode === 'doc')
+      return `số báo danh chạy theo từng dãy bàn dọc, dãy nào cũng từ trên xuống – dãy 1 bên trái (1 → ${nr}), dãy 2 (${nr + 1} → ${Math.min(2 * nr, seats)}), cứ thế đến số ${seats}.`;
+    if (mode === 'doczz')
+      return `số báo danh chạy theo dãy bàn dọc hình zíc-zắc – dãy 1 bên trái từ trên xuống (1 → ${nr}), dãy 2 quay ngược từ dưới lên (${nr + 1} → ${Math.min(2 * nr, seats)}), cứ thế đến số ${seats}.`;
+    return `số báo danh chạy theo hình zíc-zắc – hàng 1 từ trái sang phải (1 → 4), hàng 2 quay ngược từ phải sang trái (5 → 8), cứ thế đến số ${seats}.`;
+  }
+
   function fileName(ctx, subj) {
     return safeName(`Bien ban coi KT ${norm(subj.name)} ${ctx.buoi} ${ctx.dateShort.replace(/\//g, '-')}`) + '.docx';
   }
@@ -981,6 +1028,9 @@ var BB = (function () {
     buildDoc,
     fileName,
     zipName,
+    seatGrid,
+    seatText,
+    SEAT_MODES,
     subjKey,
     fmtShort,
     fmtLong,

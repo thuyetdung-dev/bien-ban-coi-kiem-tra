@@ -267,6 +267,13 @@ table.pc tr.bad td { background: var(--danger-soft); }
 table.pc td.n s { color: var(--muted); font-weight: 400; }
 .sub-tag { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 999px; background: var(--primary-soft, #e6ecf5); color: var(--primary); font-size: 13px; font-weight: 600; white-space: nowrap; }
 table.pc td.thay input { min-height: 40px; padding: 6px 10px; width: 100%; min-width: 170px; }
+/* Xem trước sơ đồ chỗ ngồi */
+.seat-prev { margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); display: inline-flex; flex-direction: column; gap: 4px; max-width: 100%; }
+.seat-prev .sp-board { text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--primary-ink); background: var(--primary); border-radius: 4px; padding: 2px 0; margin: 0 22% 4px; }
+.seat-prev .sp-row { display: flex; gap: 4px; }
+.seat-prev span { width: 30px; height: 22px; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--primary); background: var(--primary-soft); border: 1px solid var(--line-2); border-radius: 4px; }
+.seat-prev span.e { background: transparent; border-style: dashed; }
+.seat-prev span.gap { margin-left: 12px; }
 table.pc td.to-sub { color: var(--primary); font-weight: 700; }
 table.pc td.to-sub .to-in { min-height: 36px; padding: 4px 8px; width: 100%; min-width: 90px; font-weight: 400; }
 
