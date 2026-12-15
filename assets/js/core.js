@@ -514,7 +514,8 @@ var BB = (function () {
         items.push({ group: GN[g] });
         lastG = g;
       }
-      items.push([String(i + 1), x.name, x.to, x.task]);
+      // Người gác thay: tên người gác ở dòng trên, dòng dưới ghi (thay …) bằng chữ nghiêng nhỏ
+      items.push([String(i + 1), x.orig ? `${x.name}\n(thay ${x.orig})` : x.name, x.to, x.task]);
     });
     const n = list.length,
       cut = Math.ceil(n / 2);
@@ -546,7 +547,12 @@ var BB = (function () {
         margins: { left: 60, right: 60, top: 15, bottom: 15 },
         children: String(txt)
           .split('\n')
-          .map(s => P(t(s, { bold: o.bold, color: o.color, size: o.size || fs }), { al: i === 1 && !o.head ? LEFT : C })),
+          .map((s, j) => {
+            const note = j > 0 && i === 1 && !o.head; // dòng "(thay …)" dưới tên
+            return P(t(s, { bold: o.bold, color: note ? '555555' : o.color, italics: note || undefined, size: note ? fs - 3 : o.size || fs }), {
+              al: i === 1 && !o.head ? LEFT : C,
+            });
+          }),
       });
     function half(arr) {
       const rows = [

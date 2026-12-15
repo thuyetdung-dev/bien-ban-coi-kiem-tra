@@ -173,7 +173,7 @@ HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng một vị tr�
       <span class="step-no" aria-hidden="true">4</span>
       <div>
         <h2 id="s4t">Phân công giáo viên</h2>
-        <p class="sub">Muốn đổi nhiệm vụ của ai thì chọn lại ở cột Nhiệm vụ. Trang tự kiểm tra phòng còn thiếu hoặc bị trùng.</p>
+        <p class="sub">Muốn đổi nhiệm vụ của ai thì chọn lại ở cột Nhiệm vụ. Ai nhờ người khác gác thay thì gõ hoặc chọn tên người gác ở cột Người gác thay. Trang tự kiểm tra phòng còn thiếu hoặc bị trùng.</p>
       </div>
     </div>
     <p class="lock-note">Bấm "Phân công tự động" ở bước 3 để mở bước này.</p>
@@ -184,9 +184,10 @@ HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng một vị tr�
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M20 20v-6h-6M5 15a7 7 0 0 0 12 3M19 9A7 7 0 0 0 7 6"/></svg>Phân lại từ đầu</button></div>
       <div class="table-wrap">
         <table class="pc" id="pcTable">
-          <thead><tr><th scope="col">STT</th><th scope="col">Họ và tên</th><th scope="col">Tổ</th><th scope="col">Trong file</th><th scope="col">Nhiệm vụ</th></tr></thead>
+          <thead><tr><th scope="col">STT</th><th scope="col">Họ và tên</th><th scope="col">Tổ</th><th scope="col">Trong file</th><th scope="col">Nhiệm vụ</th><th scope="col">Người gác thay</th></tr></thead>
           <tbody></tbody>
         </table>
+        <datalist id="gvList"></datalist>
       </div>
     </div>
   </section>
@@ -216,6 +217,7 @@ HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng một vị tr�
       <li><b>Chọn buổi.</b> Chọn tên mình ở ô Giáo viên điều hành, hoặc chọn ngày, rồi bấm vào buổi cần làm.</li>
       <li><b>Nhập môn thi và giờ làm bài.</b> Kiểm tra lại số phòng, số chỗ ngồi. Phần "Thông tin khác" có tên trường, vị trí hành lang và sĩ số.</li>
       <li><b>Bấm Phân công tự động.</b> Người ĐH-GS làm điều hành, nhóm điều hành có X làm trực đề, giáo viên bộ môn GDTC, GDQP, Tin ưu tiên giám sát hành lang, còn lại coi phòng theo thứ tự trong file. Muốn đổi thì chọn lại ở cột Nhiệm vụ.</li>
+      <li><b>Có người gác thay.</b> Ở dòng của giáo viên nhờ gác, gõ hoặc chọn tên người gác thay ở cột Người gác thay (người cùng tổ, tổ khác, hoặc người không có trong file đều được). Biên bản sẽ ghi tên người gác thay, dòng dưới ghi "(thay …)", và người gác thay ký ở Bảng 2, Bảng 3. Muốn bỏ thì xóa tên trong ô.</li>
       <li><b>Tải file Word</b> cho từng môn, hoặc tải tất cả trong một file .zip.</li>
     </ol>
     <p class="muted small">Trang nhớ tên trường, vị trí hành lang, số phòng và môn thi của từng buổi trên trình duyệt này để lần sau đỡ nhập lại. <button type="button" class="linklike" id="resetBtn">Xóa các thông tin đã nhớ</button></p>
