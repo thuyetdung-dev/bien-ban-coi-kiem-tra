@@ -239,6 +239,18 @@ HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng một vị tr�
     </div>
     <p class="lock-note">Phân công xong ở bước 4 để tải biên bản.</p>
     <div class="step-body">
+      <div class="vang-box" id="vangBox">
+        <h3 class="vang-title">Học sinh vắng thi <span class="tag">Không bắt buộc</span></h3>
+        <p class="help">Chọn môn, phòng, gõ số báo danh rồi bấm Thêm (nhiều số thì cách nhau bằng dấu phẩy). Số báo danh in vào cột "SBD học sinh vắng" của Bảng 3, đúng dòng phòng đó; nếu đã nhập sĩ số thì cột Hiện diện tự tính.</p>
+        <div class="vang-form">
+          <div class="field"><label for="vangMon">Môn</label><select id="vangMon"></select></div>
+          <div class="field"><label for="vangPhong">Phòng</label><select id="vangPhong"></select></div>
+          <div class="field vang-sbd"><label for="vangSbd">Số báo danh vắng</label><input id="vangSbd" autocomplete="off" placeholder="Ví dụ: 030215, 030218"></div>
+          <button class="btn btn-primary btn-sm" id="vangAdd" type="button">Thêm</button>
+        </div>
+        <div id="vangMsg" aria-live="polite"></div>
+        <div class="vang-list" id="vangList"></div>
+      </div>
       <div class="outs" id="outList"></div>
       <div class="actions actions-left"><button class="btn btn-primary" id="zipBtn" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Tải tất cả các môn (.zip)</button></div>
@@ -257,6 +269,7 @@ HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng một vị tr�
       <li><b>Sơ đồ chỗ ngồi và thư ký.</b> Ở bước 3 chọn cách đánh số báo danh (hàng ngang zíc-zắc, hàng ngang cùng chiều, dãy dọc, dãy dọc zíc-zắc); hình nhỏ bên dưới cho xem trước. Ô Thư ký buổi thi là người ghi biên bản, tên in dưới chỗ ký Người ghi biên bản. Ô Thư ký hội đồng thi là người Ban Giám hiệu phân công, tên in dưới chỗ ký Thư ký hội đồng thi; để trống thì ghi người điều hành như trước. Trang nhớ hai tên này riêng cho từng buổi.</li>
       <li><b>Tự chọn người gác hành lang, văn phòng.</b> Ở bước 3 mở mục "Tự chọn người gác hành lang, văn phòng", bấm nút Hành lang hoặc Văn phòng cạnh tên giáo viên. Người còn lại trang tự xếp coi phòng.</li>
       <li><b>File sơ đồ chỗ ngồi có sẵn.</b> Nếu muốn dùng sơ đồ riêng, bấm "Dùng file sơ đồ có sẵn". File Excel: vẽ sơ đồ ở trang tính đầu tiên, mỗi ô là một chỗ ngồi ghi số báo danh, ô trống là lối đi, ô ghi chữ BẢNG là bảng. File Word (.docx): vẽ sơ đồ bằng một bảng, mỗi ô là một chỗ ngồi. Tối đa 30 hàng, 16 cột. Biên bản sẽ in đúng sơ đồ trong file thay cho sơ đồ trang tự đánh số.</li>
+      <li><b>Học sinh vắng thi.</b> Ở bước 5, chọn môn và phòng, gõ số báo danh học sinh vắng rồi bấm Thêm. Số báo danh in vào cột "SBD học sinh vắng" của Bảng 3 đúng dòng phòng đó; nếu đã nhập sĩ số ở phần "Thông tin khác" thì cột Hiện diện tự trừ số vắng. Bấm dấu × cạnh số báo danh để xóa. Mỗi môn nhập riêng, trang nhớ theo từng buổi.</li>
       <li><b>Tải file Word</b> cho từng môn, hoặc tải tất cả trong một file .zip.</li>
     </ol>
     <p class="muted small">Trang nhớ tên trường, vị trí hành lang, số phòng và môn thi của từng buổi trên trình duyệt này để lần sau đỡ nhập lại. <button type="button" class="linklike" id="resetBtn">Xóa các thông tin đã nhớ</button></p>
