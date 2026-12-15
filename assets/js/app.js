@@ -378,7 +378,8 @@
   });
 
   const sessionKey = ses => ses.date ? BB.fmtShort(ses.date) + ses.buoi : 'khong-ngay_' + ses.id + '_' + ses.buoi;
-  const subjKeyOf = ses => 'subj_' + sessionKey(ses);
+  // Cài đặt cũ có thể chứa giờ của buổi vừa xem. Lịch chính thức có bản chỉnh riêng theo đúng buổi và khối.
+  const subjKeyOf = ses => officialFor(ses) ? 'lichChinhThuc_2026CK1_' + scheduleKey(ses) : 'subj_' + sessionKey(ses);
   const pinKeyOf = ses => 'pin_' + sessionKey(ses);
   const tkKeyOf = ses => 'tk_' + sessionKey(ses);
   const hdKeyOf = ses => 'hd_' + sessionKey(ses);
@@ -397,18 +398,16 @@
     document.querySelectorAll('#sesList .ses').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.id === id)));
     const saved = store.get(subjKeyOf(state.ses), null);
     const official = officialFor(state.ses);
-    const previous = state.subjects.filter(s => !s.ca);
     state.subjects = Array.isArray(saved) && saved.length ? saved
-      : official ? copySchedule(official)
-      : previous.length ? previous.map(({ name, time }) => ({ name, time })) : [{ name: '', time: '' }, { name: '', time: '' }];
+      : official ? copySchedule(official) : [{ name: '', time: '' }, { name: '', time: '' }];
     state.caPlan = store.get(caKeyOf(state.ses), {}) || {};
     state.sisoVangMon = '';
     $('assignBtn').textContent = 'Phân công tự động';
     renderSubjects();
     renderOfficialSchedule();
     state.list = null;
-    state.thay = official ? store.get('thay_' + sessionKey(state.ses), {}) || {} : {};
-    state.commonOverrides = official ? store.get('nhiemVu_' + sessionKey(state.ses), {}) || {} : {};
+    state.thay = hasOfficialCa(state.ses) ? store.get('thay_' + sessionKey(state.ses), {}) || {} : {};
+    state.commonOverrides = hasOfficialCa(state.ses) ? store.get('nhiemVu_' + sessionKey(state.ses), {}) || {} : {};
     state.tk = store.get(tkKeyOf(state.ses), '') || '';
     // Thư ký hội đồng thi: buổi chưa nhập thì lấy tên nhập gần nhất (thường cả kỳ là một người)
     const hdSaved = store.get(hdKeyOf(state.ses), null);
@@ -444,7 +443,11 @@
       )
       .join('');
   }
-  const saveSubjects = () => state.ses && store.set(subjKeyOf(state.ses), state.subjects);
+  function saveSubjects() {
+    if (!state.ses) return;
+    store.set(subjKeyOf(state.ses), state.subjects);
+    updateScheduleReset();
+  }
   const namedSubjects = () => state.subjects.filter(s => s.name.trim());
 
   $('subjects').addEventListener('input', e => {
@@ -530,22 +533,47 @@
   }
   $('assignBtn').addEventListener('click', () => doAssign());
 
-  /* ---------- Kết quả bốc thăm các ca thi khối 12 ---------- */
+  /* ---------- Lịch kiểm tra chính thức cuối học kỳ I, năm học 2026–2027 ---------- */
   const officialSchedule = {
-    '21/12/2026': [
+    '19/12/2026-Sáng-11': [
+      { name: 'Toán', time: '07:15 – 08:45', present: '07:00', issue: '07:10' },
+      { name: 'Hóa học', time: '09:15 – 10:00', present: '09:00', issue: '09:10' },
+    ],
+    '19/12/2026-Chiều-10': [
+      { name: 'Toán', time: '13:15 – 14:45', present: '13:00', issue: '13:10' },
+      { name: 'Hóa học', time: '15:15 – 16:00', present: '15:00', issue: '15:10' },
+    ],
+    '21/12/2026-Sáng-12': [
       { name: 'Ngữ văn', time: '07:30 – 09:00', present: '07:00', issue: '07:25' },
       { ca: '1', label: 'Ca 1', name: 'Vật lý / Địa lí / GDKT&PL', time: '09:20 – 10:05', present: '09:10', issue: '09:15' },
       { ca: '2', label: 'Ca 2', name: 'Lịch sử / Tin học / Sinh học / Công nghệ', time: '10:25 – 11:10', present: '10:15', issue: '10:20' },
     ],
-    '22/12/2026': [
+    '21/12/2026-Chiều-11': [
+      { name: 'Ngữ văn', time: '13:15 – 14:45', present: '13:00', issue: '13:10' },
+      { name: 'Lịch sử', time: '15:15 – 16:00', present: '15:00', issue: '15:10' },
+    ],
+    '22/12/2026-Sáng-12': [
       { name: 'Toán', time: '07:30 – 09:00', present: '07:00', issue: '07:25' },
       { name: 'Tiếng Anh', time: '09:20 – 10:20', present: '09:10', issue: '09:15' },
       { ca: 'ghep', label: 'Lượt môn ghép', name: 'Hóa học / GDKT&PL / Địa lí / Sinh học', time: '10:35 – 11:20', present: '10:25', issue: '10:30' },
     ],
+    '22/12/2026-Chiều-10': [
+      { name: 'Ngữ văn', time: '13:15 – 14:45', present: '13:00', issue: '13:10' },
+      { name: 'Lịch sử', time: '15:15 – 16:00', present: '15:00', issue: '15:10' },
+    ],
+    '23/12/2026-Sáng-11': [
+      { name: 'Tiếng Anh', time: '07:15 – 08:15', present: '07:00', issue: '07:10' },
+      { name: 'Vật lý / Địa lí', time: '08:45 – 09:30', present: '08:30', issue: '08:40' },
+    ],
+    '23/12/2026-Chiều-10': [
+      { name: 'Tiếng Anh', time: '13:15 – 14:15', present: '13:00', issue: '13:10' },
+      { name: 'Vật lý – Địa lí', time: '14:45 – 15:30', present: '14:30', issue: '14:40' },
+    ],
   };
-  const officialFor = ses => ses?.khoi === '12' && ses.buoi === 'Sáng' && ses.date
-    ? officialSchedule[BB.fmtShort(ses.date)]
-    : null;
+  const scheduleKey = ses => ses?.date ? [BB.fmtShort(ses.date), ses.buoi, ses.khoi].join('-') : '';
+  const officialFor = ses => officialSchedule[scheduleKey(ses)];
+  const hasOfficialCa = ses => officialFor(ses)?.some(subject => subject.ca);
+
   const copySchedule = schedule => schedule.map(subject => ({ ...subject }));
   const caSubjects = () => state.subjects.filter(s => s.ca);
   const caKeyOf = ses => 'bocTham_' + sessionKey(ses);
@@ -554,12 +582,21 @@
   const inactiveRoom = 'khong-thi';
   const caCell = (subject, room) => state.caPlan[subject.ca]?.[room] || {};
 
+  function updateScheduleReset() {
+    const schedule = officialFor(state.ses);
+    const matches = schedule && schedule.length === state.subjects.length && schedule.every((subject, i) =>
+      subject.name === state.subjects[i].name && subject.time === state.subjects[i].time);
+    const button = $('useOfficialSchedule');
+    button.hidden = !schedule || matches;
+    button.textContent = 'Khôi phục lịch chính thức';
+  }
+
   function renderOfficialSchedule() {
     const schedule = officialFor(state.ses);
     $('officialSchedule').hidden = !schedule;
-    $('useOfficialSchedule').hidden = !!caSubjects().length;
+    updateScheduleReset();
     if (!schedule) return;
-    $('officialTimes').innerHTML = '<b>Lịch chính thức khối 12</b><ul>' + schedule.map(subject =>
+    $('officialTimes').innerHTML = '<b>Lịch chính thức · ' + esc(state.ses.buoi + ' · Khối ' + state.ses.khoi) + '</b><ul>' + schedule.map(subject =>
       `<li>${esc(slotName(subject))} · Có mặt ${subject.present} · Phát đề ${subject.issue} · Làm bài ${subject.time}</li>`
     ).join('') + '</ul>';
     $('assignBtn').textContent = caSubjects().length ? 'Chuẩn bị phân công và nhập bốc thăm' : 'Phân công tự động';
@@ -786,7 +823,7 @@
   $('hall').addEventListener('change', renderPins);
   $('rooms').addEventListener('change', renderPins);
   $('reassign').addEventListener('click', () => {
-    if (officialFor(state.ses)) {
+    if (hasOfficialCa(state.ses)) {
       state.commonOverrides = {};
       store.del('nhiemVu_' + sessionKey(state.ses));
     }
@@ -1006,7 +1043,7 @@
       const th = state.thay[orig];
       toast(inFile ? `${th.name} (${th.to || 'chưa rõ môn'}) gác thay cho ${orig}.` : `${th.name} gác thay cho ${orig}. Thầy cô gõ môn của người này ở cột Tổ.`);
     }
-    if (officialFor(state.ses)) store.set('thay_' + sessionKey(state.ses), state.thay);
+    if (hasOfficialCa(state.ses)) store.set('thay_' + sessionKey(state.ses), state.thay);
     renderTable();
     renderOut();
   }
@@ -1015,7 +1052,7 @@
     if (toIn) {
       const th = state.thay[toIn.dataset.thayTo];
       if (th) th.to = BB.norm(toIn.value);
-      if (officialFor(state.ses)) store.set('thay_' + sessionKey(state.ses), state.thay);
+      if (hasOfficialCa(state.ses)) store.set('thay_' + sessionKey(state.ses), state.thay);
       renderOut();
       return;
     }
@@ -1029,7 +1066,7 @@
     const t = state.list.find(x => x.idx === +s.dataset.idx);
     if (t) {
       t.task = s.value;
-      if (officialFor(state.ses)) {
+      if (hasOfficialCa(state.ses)) {
         state.commonOverrides[keyOf(t.name)] = t.task;
         store.set('nhiemVu_' + sessionKey(state.ses), state.commonOverrides);
       }
