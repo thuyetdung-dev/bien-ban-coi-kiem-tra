@@ -395,7 +395,7 @@
       const bad = !t.task || (/^P\.\d+$/.test(t.task) && count[t.task] > 1) || (/^P\.(\d+)$/.test(t.task) && +t.task.slice(2) > nRooms());
       const th = state.thay[t.name];
       const cls = [bad && 'bad', th && 'sub'].filter(Boolean).join(' ');
-      html += `<tr${cls ? ` class="${cls}"` : ''}><td>${i + 1}</td><td class="n">${th ? `<s>${esc(t.name)}</s> <span class="sub-tag">Gác thay: ${esc(th.name)}</span>` : esc(t.name)}</td><td data-l="Tổ">${esc(t.to)}</td><td class="v" data-l="Trong file">${esc(t.v)}</td>
+      html += `<tr${cls ? ` class="${cls}"` : ''}><td>${i + 1}</td><td class="n">${th ? `<s>${esc(t.name)}</s> <span class="sub-tag">Gác thay: ${esc(th.name)}</span>` : esc(t.name)}</td>${toCell(t, th)}<td class="v" data-l="Trong file">${esc(t.v)}</td>
         <td class="task"><select data-idx="${t.idx}" aria-label="Nhiệm vụ của ${esc(t.name)}">${o.map(x => `<option${x === t.task ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></td>
         <td class="thay" data-l="Người gác thay"><input list="gvList" data-thay="${esc(t.name)}" value="${th ? esc(th.name) : ''}" placeholder="Không có" autocomplete="off" aria-label="Người gác thay cho ${esc(t.name)}"></td></tr>`;
     });
@@ -442,23 +442,42 @@
     if (!state.data || dl.dataset.n === String(state.data.teachers.length)) return;
     dl.innerHTML = state.data.teachers.map(t => `<option value="${esc(t.name)}">${esc(t.to)}</option>`).join('');
     dl.dataset.n = String(state.data.teachers.length);
+    // danh sách môn (tổ) có trong file, để chọn môn cho người gác thay ngoài file
+    const tos = [...new Set(state.data.teachers.map(t => t.to).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'));
+    $('toList').innerHTML = tos.map(x => `<option value="${esc(x)}"></option>`).join('');
+  }
+  const keyOf = x => BB.norm(String(x).normalize('NFC')).toLowerCase();
+  // Ô Tổ: có người gác thay thì ghi môn của người gác thay.
+  // Người gác thay có trong file: lấy môn trong file. Không có trong file: thầy cô gõ hoặc chọn môn.
+  function toCell(t, th) {
+    if (!th) return `<td data-l="Tổ">${esc(t.to)}</td>`;
+    if (th.inFile) return `<td data-l="Tổ" class="to-sub">${esc(th.to)}</td>`;
+    return `<td data-l="Tổ" class="to-sub"><input class="to-in" list="toList" data-thay-to="${esc(t.name)}" value="${esc(th.to)}" placeholder="Gõ môn" autocomplete="off" aria-label="Môn của ${esc(th.name)}"></td>`;
   }
   function setThay(orig, raw) {
-    const name = BB.norm(raw).replace(/\s*\(.*\)$/, '');
+    const name = BB.norm(String(raw).normalize('NFC')).replace(/\s*\(.*\)$/, '');
     const prev = state.thay[orig];
-    if ((prev ? prev.name : '').toLowerCase() === name.toLowerCase()) return; // không đổi gì
-    if (!name || BB.norm(name).toLowerCase() === orig.toLowerCase()) {
+    if (keyOf(prev ? prev.name : '') === keyOf(name)) return; // không đổi gì
+    if (!name || keyOf(name) === keyOf(orig)) {
       if (state.thay[orig]) toast(`Đã bỏ người gác thay cho ${orig}.`);
       delete state.thay[orig];
     } else {
-      const inFile = state.data.teachers.find(t => t.name.toLowerCase() === name.toLowerCase());
-      state.thay[orig] = { name: inFile ? inFile.name : name, to: inFile ? inFile.to : '' };
-      toast(`${state.thay[orig].name} gác thay cho ${orig}.`);
+      const inFile = state.data.teachers.find(t => keyOf(t.name) === keyOf(name));
+      state.thay[orig] = inFile ? { name: inFile.name, to: inFile.to, inFile: true } : { name, to: '', inFile: false };
+      const th = state.thay[orig];
+      toast(inFile ? `${th.name} (${th.to || 'chưa rõ môn'}) gác thay cho ${orig}.` : `${th.name} gác thay cho ${orig}. Thầy cô gõ môn của người này ở cột Tổ.`);
     }
     renderTable();
     renderOut();
   }
   $('pcTable').addEventListener('change', e => {
+    const toIn = e.target.closest('input[data-thay-to]');
+    if (toIn) {
+      const th = state.thay[toIn.dataset.thayTo];
+      if (th) th.to = BB.norm(toIn.value);
+      renderOut();
+      return;
+    }
     const inp = e.target.closest('input[data-thay]');
     if (inp) {
       setThay(inp.dataset.thay, inp.value);
