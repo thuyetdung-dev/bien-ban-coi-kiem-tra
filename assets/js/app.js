@@ -949,7 +949,14 @@
     const btn = (t, k, label) =>
       `<button type="button" class="pin-btn${state.pins[t.name] === k ? ' on' : ''}" data-pin="${k}" data-name="${esc(t.name)}" aria-pressed="${state.pins[t.name] === k}">${label}</button>`;
     $('pinList').innerHTML = people
-      .map(t => `<div class="pin-row${state.pins[t.name] ? ' on' : ''}"><span class="pin-name">${esc(t.name)}<small>${esc(t.to)}</small></span>${btn(t, 'HL', 'Hành lang')}${btn(t, 'VP', 'Văn phòng')}</div>`)
+      .map(t => {
+        // Có người gác thay: hiện tên người gác thật, ghi "thay …" bên dưới (lựa chọn vẫn gắn với dòng của người được thay)
+        const th = state.thay[t.name];
+        const who = th
+          ? `${esc(th.name)}<small>${esc(th.to || 'chưa rõ môn')} · <span class="pin-thay">gác thay ${esc(t.name)}</span></small>`
+          : `${esc(t.name)}<small>${esc(t.to)}</small>`;
+        return `<div class="pin-row${state.pins[t.name] ? ' on' : ''}${th ? ' sub' : ''}"><span class="pin-name">${who}</span>${btn(t, 'HL', 'Hành lang')}${btn(t, 'VP', 'Văn phòng')}</div>`;
+      })
       .join('');
     const v = Object.values(state.pins);
     const nH = v.filter(x => x === 'HL').length,
@@ -981,7 +988,8 @@
     const again = $('pinList').querySelector(`button[data-pin="${k}"][data-name="${CSS.escape(name)}"]`);
     if (again) again.focus();
     if (state.list && doAssign(true)) {
-      toast(state.pins[name] ? `${name}: ${k === 'HL' ? 'gác hành lang' : 'văn phòng'}. Đã phân công lại.` : `Đã bỏ chọn ${name}. Đã phân công lại.`);
+      const shown = state.thay[name] ? `${state.thay[name].name} (thay ${name})` : name;
+      toast(state.pins[name] ? `${shown}: ${k === 'HL' ? 'gác hành lang' : 'văn phòng'}. Đã phân công lại.` : `Đã bỏ chọn ${shown}. Đã phân công lại.`);
     }
   });
   $('hall').addEventListener('change', renderPins);
@@ -1216,6 +1224,7 @@
       renderOut();
     }
     renderThayPre();
+    renderPins();
   }
   function saveThay() {
     if (state.ses) store.set('thay_' + sessionKey(state.ses), state.thay);
