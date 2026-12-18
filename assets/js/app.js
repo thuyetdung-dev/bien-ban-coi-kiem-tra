@@ -414,6 +414,7 @@
     $('assignBtn').textContent = 'Phân công tự động';
     renderSubjects();
     renderOfficialSchedule();
+    renderSeatPlan();
     state.list = null;
     const thaySaved = store.get('thay_' + sessionKey(state.ses), {});
     state.thay = thaySaved && typeof thaySaved === 'object' ? thaySaved : {};
@@ -460,6 +461,7 @@
     store.set(subjKeyOf(state.ses), state.subjects);
     updateScheduleReset();
     renderRoomPlan();
+    renderSeatPlan();
   }
   const namedSubjects = () => state.subjects.filter(s => s.name.trim());
 
@@ -1531,11 +1533,41 @@
     state.seatFile = sf && Array.isArray(sf.rows) && sf.rows.length && sf.cols ? sf : null;
     const m = store.get('seatMode', 'zz');
     $('seatMode').value = BB.SEAT_MODES.includes(m) ? m : 'zz';
+    $('seatRotate').checked = store.get('seatRotate', true) !== false;
     seatPreview();
   }
   /* ---------- Cách đánh số chỗ ngồi ---------- */
   const seatMode = () => (BB.SEAT_MODES.includes($('seatMode').value) ? $('seatMode').value : 'zz');
+  /* Môn sau trong buổi đổi cách đánh số để học sinh không ngồi cùng sơ đồ với môn trước:
+     ngang ↔ dọc (zíc-zắc ngang ↔ zíc-zắc dọc, ngang cùng chiều ↔ dọc từ trên xuống); môn thứ ba, thứ tư dùng hai kiểu còn lại. */
+  const SEAT_LABEL = { zz: 'hàng ngang zíc-zắc', ngang: 'hàng ngang cùng chiều', doc: 'dãy dọc từ trên xuống', doczz: 'dãy dọc zíc-zắc' };
+  const SEAT_PAIR = { zz: 'doczz', doczz: 'zz', ngang: 'doc', doc: 'ngang' };
+  const SEAT_ALT = { zz: 'ngang', ngang: 'zz', doc: 'doczz', doczz: 'doc' };
+  const seatRotateOn = () => $('seatRotate').checked;
+  function seatModeFor(subject) {
+    const first = seatMode();
+    if (!seatRotateOn() || !subject) return first;
+    const i = Math.max(0, namedSubjects().findIndex(s => BB.subjectId(s) === BB.subjectId(subject)));
+    const cycle = [first, SEAT_PAIR[first], SEAT_ALT[first], SEAT_PAIR[SEAT_ALT[first]]];
+    return cycle[i % 4];
+  }
+  function renderSeatPlan() {
+    const subj = namedSubjects();
+    const box = $('seatPlan');
+    if (state.seatFile || !seatRotateOn() || subj.length < 2) {
+      box.innerHTML = state.seatFile && subj.length > 1 && seatRotateOn() ? '<li>Đang dùng file sơ đồ có sẵn nên mọi môn in cùng sơ đồ đó.</li>' : '';
+      return;
+    }
+    box.innerHTML = subj.map(s => `<li>${esc(slotName(s).trim() || 'Môn chưa đặt tên')}: ${SEAT_LABEL[seatModeFor(s)]}</li>`).join('');
+  }
+  $('seatRotate').addEventListener('change', () => {
+    store.set('seatRotate', seatRotateOn());
+    renderSeatPlan();
+    if (state.list) renderOut();
+    toast(seatRotateOn() ? 'Môn sau sẽ đổi cách đánh số báo danh.' : 'Mọi môn dùng cùng một cách đánh số.');
+  });
   function seatPreview() {
+    renderSeatPlan();
     const F = state.seatFile;
     $('seatMode').disabled = !!F;
     $('seatFileClear').hidden = !F;
@@ -1563,6 +1595,7 @@
   }
   $('seatMode').addEventListener('change', () => {
     store.set('seatMode', seatMode());
+    renderSeatPlan();
     seatPreview();
     if (state.list) renderOut();
   });
@@ -1945,7 +1978,7 @@
     $('outList').innerHTML = subj.length
       ? subj
           .map(
-            (s, i) => `<div class="out"><b>${esc(slotName(s).trim().toUpperCase())}</b><small>${esc(s.time.trim() || 'Chưa nhập giờ làm bài')}${roomCountText(s)}<br>${esc(parts)}${s.ca ? ', theo kết quả bốc thăm' : commonSubjects().indexOf(s) > 0 && hvActive() ? ', giám thị đổi phòng' : ''}${vangCount(s) ? esc(`, ${vangCount(s)} HS vắng`) : ''}</small>
+            (s, i) => `<div class="out"><b>${esc(slotName(s).trim().toUpperCase())}</b><small>${esc(s.time.trim() || 'Chưa nhập giờ làm bài')}${roomCountText(s)}<br>${esc(parts)}${!state.seatFile && subj.length > 1 && seatRotateOn() ? esc(` (đánh số ${SEAT_LABEL[seatModeFor(s)]})`) : ''}${s.ca ? ', theo kết quả bốc thăm' : commonSubjects().indexOf(s) > 0 && hvActive() ? ', giám thị đổi phòng' : ''}${vangCount(s) ? esc(`, ${vangCount(s)} HS vắng`) : ''}</small>
       <button type="button" class="btn btn-primary" data-out="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Tải file Word</button></div>`,
           )
           .join('')
@@ -2029,7 +2062,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
   function exportContext(ctx, subject, common, rotate) {
-    ctx = { ...ctx, hnRooms: hnRoomsOf(subject) };
+    ctx = { ...ctx, hnRooms: hnRoomsOf(subject), seatMode: seatModeFor(subject) };
     if (subject.ca) {
       const status = inspectCa(subject, ctx.list);
       return {

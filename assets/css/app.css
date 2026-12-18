@@ -545,3 +545,10 @@ section.box-full { max-width: none; }
 .pin-need .need.ok { color: #0a7a3d; }
 .pin-need .need.over { color: var(--danger); }
 @media (max-width: 600px) { .step-head .step-full-btn { display: none; } }
+
+/* Cách đánh số từng môn trong buổi */
+label.check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; cursor: pointer; }
+label.check input { width: 18px; height: 18px; min-height: 0; margin-top: 2px; flex: none; }
+.mt-s { margin-top: 10px; }
+.seat-plan { margin: 6px 0 0; padding-inline-start: 18px; }
+.seat-plan:empty { display: none; }
