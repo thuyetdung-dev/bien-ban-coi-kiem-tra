@@ -552,3 +552,42 @@ label.check input { width: 18px; height: 18px; min-height: 0; margin-top: 2px; f
 .mt-s { margin-top: 10px; }
 .seat-plan { margin: 6px 0 0; padding-inline-start: 18px; }
 .seat-plan:empty { display: none; }
+
+/* Chiếu lên tivi: xem Bảng 1 và sơ đồ chỗ ngồi ngay trên trang, không cần xuất Word */
+.tv { position: fixed; inset: 0; z-index: 35; background: #fff; color: #10223f; display: flex; flex-direction: column; }
+.tv[hidden] { display: none; }
+.tv-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 14px; background: #0f2b57; color: #fff; }
+.tv-bar select { min-height: 36px; padding: 4px 8px; max-width: 46vw; }
+.tv-bar .btn { background: #fff; color: #0f2b57; border-color: #fff; }
+.tv-bar .btn.on { background: #ffd966; border-color: #ffd966; }
+.tv-tabs { display: flex; gap: 6px; }
+.tv-hint { margin-left: auto; font-size: 13px; opacity: .8; }
+.tv-page { flex: 1; overflow: hidden; padding: 1.2vh 1.6vw; display: flex; flex-direction: column; font-family: 'Times New Roman', Times, serif; }
+.tv-head { text-align: center; line-height: 1.25; margin-bottom: 1vh; }
+.tv-head h2 { color: #1f3f7a; font-size: 2.6vh; margin: 0; letter-spacing: .02em; }
+.tv-head .tv-sub { font-weight: 700; font-size: 1.8vh; }
+.tv-info { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 24px; border: 2px solid #1f3f7a; padding: .5vh 1vw; font-size: 1.9vh; margin-bottom: 1vh; }
+.tv-info .mon { color: #c4122f; font-weight: 800; font-size: 2.4vh; }
+.tv-cols { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 1.2vw; align-items: start; min-height: 0; overflow: hidden; }
+.tv table { width: 100%; border-collapse: collapse; font-size: var(--tv-fs, 1.8vh); }
+.tv th { background: #1f3f7a; color: #fff; padding: .25em .4em; }
+.tv td { border: 1px solid #9fb3d1; padding: .12em .4em; line-height: 1.2; }
+.tv td.c { text-align: center; }
+.tv td.task { text-align: center; font-weight: 700; color: #1f3f7a; white-space: nowrap; }
+.tv td.task.hn { background: #ffd966; }
+.tv td.hn-note { color: #c4122f; font-weight: 700; text-align: center; white-space: nowrap; }
+.tv tr.grp td { background: #dfe8f6; color: #1f3f7a; font-weight: 700; }
+.tv tr:nth-child(even):not(.grp) td { background: #f5f8fc; }
+.tv tr:nth-child(even):not(.grp) td.task.hn { background: #ffd966; }
+.tv td small { display: block; font-style: italic; color: #555; font-size: .78em; }
+.tv-seat { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5vh; }
+.tv-seat h2 { color: #00a651; font-size: 3.4vh; margin: 0; }
+.tv-board { background: #333; color: #fff; font-weight: 800; letter-spacing: .3em; padding: 1vh 10vw; font-size: 2.6vh; }
+.tv-grid { display: grid; gap: 1.4vh 1.2vw; }
+.tv-grid span { border: 2px solid #1f3f7a; background: #dbe6f7; color: #1f3f7a; font-weight: 800; font-size: 3.4vh; text-align: center; padding: .6vh 0; min-width: 7vw; }
+.tv-grid span.e { visibility: hidden; }
+.tv-grid span.gap { margin-left: 4vw; }
+.tv-grid span.f { min-width: 0; font-size: 2.4vh; }
+.tv-seat p { font-size: 2vh; max-width: 80vw; text-align: center; }
+.out-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.out-btns .btn { flex: 1 1 auto; }
