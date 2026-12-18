@@ -526,3 +526,5 @@ table.pc td.task .hv { display: block; margin-top: 3px; font-size: 13px; font-we
 .share-box > div { flex: 1 1 320px; }
 .share-box .help { margin: 4px 0 0; }
 .share-out { flex: 1 1 100%; font-size: 13px; }
+
+.pin-row .pin-thay { color: var(--danger); font-weight: 600; }
