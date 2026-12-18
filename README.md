@@ -14,7 +14,7 @@ Công cụ web miễn phí giúp giáo viên điều hành kỳ kiểm tra tạo
 
 1. Tải file Excel phân công coi kiểm tra toàn trường (có cột Họ và tên, Bộ môn, các buổi Sáng/Chiều; ô "ĐH-GS" đánh dấu người điều hành). Chưa có file thì tải [file mẫu](mau/PCCT_mau.xlsx) để xem cấu trúc.
 2. Chọn tên giáo viên điều hành hoặc chọn ngày, rồi chọn buổi.
-3. Nhập môn thi và giờ làm bài, chỉnh số phòng nếu cần.
+3. Nhập môn thi và giờ làm bài. Số phòng thi và sĩ số từng phòng của khối được điền sẵn theo danh sách số lượng học sinh từng phòng (khối 10: 33 phòng, khối 11: 25 phòng, khối 12: 27 phòng); các ca môn lựa chọn khối 12 được đánh dấu sẵn phòng có thi và sĩ số. Chỉnh lại nếu cần.
 4. Bấm "Phân công tự động", sửa lại nhiệm vụ nếu muốn. Trang tự báo phòng còn thiếu hoặc bị trùng. Ai nhờ người khác gác thay (cùng tổ, tổ khác hay người ngoài file) thì gõ tên người gác ở cột "Người gác thay"; biên bản ghi tên người gác, kèm dòng "(thay …)".
 5. Tải file Word cho từng môn hoặc tải tất cả (.zip).
 
@@ -29,6 +29,8 @@ Mọi file được xử lý ngay trên máy người dùng, không gửi lên m
 | `assets/js/core.js` | Đọc file Excel, phân công, tạo file Word |
 | `assets/js/app.js` | Các bước trên trang |
 | `assets/vendor/` | Thư viện đọc Excel, tạo Word, nén zip (kèm sẵn, không cần mạng ngoài) |
+| `du-lieu/so-phong-thi-CK1-2026-2027.js` | Số phòng thi, sĩ số từng phòng của từng khối và các môn lựa chọn khối 12 (kỳ sau chỉ sửa số trong tệp này) |
+| `du-lieu/SL_HS_phong_thi_CK1_2026-2027.pdf` | Bản gốc danh sách số lượng học sinh từng phòng |
 | `mau/` | File mẫu với tên giả |
 
 Trang là tệp tĩnh, chạy trên GitHub Pages, không cần cài đặt.
