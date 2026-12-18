@@ -531,7 +531,17 @@ table.pc td.task .hv { display: block; margin-top: 3px; font-size: 13px; font-we
 
 /* Phóng to một mục (gác thay, hành lang – văn phòng) ra toàn màn hình */
 .box-full-btn { float: right; margin: 8px 0 4px 12px; }
-details.box-full { position: fixed; inset: 0; z-index: 30; margin: 0; border-radius: 0; overflow: auto; background: var(--surface); padding: 20px clamp(16px, 4vw, 48px); }
+.box-full { position: fixed; inset: 0; z-index: 30; margin: 0; border-radius: 0; overflow: auto; background: var(--surface); padding: 20px clamp(16px, 4vw, 48px); }
 details.box-full > summary { pointer-events: none; font-size: 20px; }
-details.box-full .pin-list { max-height: none; overflow: visible; }
+.box-full .pin-list { max-height: none; overflow: visible; }
 body.has-box-full { overflow: hidden; }
+
+.step-head .step-full-btn { float: none; margin: 0 0 0 auto; flex: none; }
+.step.locked .step-full-btn { display: none; }
+section.box-full { max-width: none; }
+.pin-need { margin: 10px 0 4px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--primary-soft); font-size: 14px; line-height: 1.5; }
+.pin-need .need-row { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 6px; }
+.pin-need .need { font-weight: 700; font-size: 15px; }
+.pin-need .need.ok { color: #0a7a3d; }
+.pin-need .need.over { color: var(--danger); }
+@media (max-width: 600px) { .step-head .step-full-btn { display: none; } }
