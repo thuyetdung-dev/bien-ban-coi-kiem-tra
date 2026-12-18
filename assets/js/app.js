@@ -1979,7 +1979,8 @@
       ? subj
           .map(
             (s, i) => `<div class="out"><b>${esc(slotName(s).trim().toUpperCase())}</b><small>${esc(s.time.trim() || 'Chưa nhập giờ làm bài')}${roomCountText(s)}<br>${esc(parts)}${!state.seatFile && subj.length > 1 && seatRotateOn() ? esc(` (đánh số ${SEAT_LABEL[seatModeFor(s)]})`) : ''}${s.ca ? ', theo kết quả bốc thăm' : commonSubjects().indexOf(s) > 0 && hvActive() ? ', giám thị đổi phòng' : ''}${vangCount(s) ? esc(`, ${vangCount(s)} HS vắng`) : ''}</small>
-      <button type="button" class="btn btn-primary" data-out="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Tải file Word</button></div>`,
+      <div class="out-btns"><button type="button" class="btn btn-primary" data-out="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Tải file Word</button>
+      <button type="button" class="btn btn-ghost" data-tv="${i}">📺 Chiếu lên tivi</button></div></div>`,
           )
           .join('')
       : '<p class="empty">Chưa có môn thi. Thầy cô nhập môn ở bước 3.</p>';
@@ -2176,6 +2177,148 @@
       setBusy(b, false);
       b.disabled = namedSubjects().length < 2;
     }
+  });
+
+  /* ---------- Chiếu lên tivi: Bảng 1 và sơ đồ chỗ ngồi hiện ngay trên trang (không cần xuất Word) ---------- */
+  const tv = { i: 0, page: 0 };
+  function tvContext(subject) {
+    return exportContext(buildCtx(), subject, commonSubjects(), hvIsOn());
+  }
+  function tvInfo(ctx, s) {
+    return `<div class="tv-info"><span><b>Buổi:</b> ${esc(ctx.buoi)} – ${esc(ctx.thu)}, ${esc(ctx.dateShort)}${ctx.khoi ? ' – Khối ' + esc(ctx.khoi) : ''}</span>
+      <span><b>Môn kiểm tra:</b> <span class="mon">${esc(slotName(s).trim().toUpperCase())}</span> ${s.time ? '(' + esc(s.time.trim()) + ')' : ''}</span></div>`;
+  }
+  function tvTable(ctx) {
+    const GN = ['I. ĐIỀU HÀNH – TRỰC ĐỀ', `II. COI KIỂM TRA TẠI PHÒNG (P.1 – P.${ctx.rooms})`, 'III. GIÁM SÁT HÀNH LANG – VĂN PHÒNG – KHÁC'];
+    const HN = ctx.hnRooms || {};
+    const items = [];
+    let last = -1;
+    BB.ordered(ctx.list).forEach((x, i) => {
+      const g = BB.groupOf(x.task);
+      if (g !== last) {
+        items.push({ group: GN[g] });
+        last = g;
+      }
+      const hn = /^P\.\d+$/.test(x.task) && HN[x.task.slice(2)];
+      items.push({ stt: i + 1, name: x.name, orig: x.orig, to: x.to, task: x.task, hn: hn ? hn.short : '' });
+    });
+    // chia đôi theo số dòng (dòng có "(thay …)" tính gần 2 dòng)
+    const w = it => (it.orig ? 1.7 : 1);
+    const total = items.reduce((t, it) => t + w(it), 0);
+    let acc = 0, cut = items.length;
+    for (let k = 0; k < items.length; k++) {
+      if (acc >= total / 2 && !items[k - 1]?.group) {
+        cut = k;
+        break;
+      }
+      acc += w(items[k]);
+    }
+    const halves = [items.slice(0, cut), items.slice(cut)];
+    if (halves[1].length && !halves[1][0].group) {
+      const g = [...halves[0]].reverse().find(it => it.group);
+      if (g) halves[1].unshift({ group: g.group + ' (tiếp)' });
+    }
+    const lines = Math.max(...halves.map(h => h.reduce((t, it) => t + w(it), 0)), 1) + 1;
+    const fs = Math.max(1.1, Math.min(2.6, 74 / lines));
+    const table = arr => `<table><thead><tr><th>STT</th><th>Họ và tên giáo viên</th><th>Tổ</th><th>Nhiệm vụ</th><th>Ghi chú</th></tr></thead><tbody>${arr.map(it =>
+      it.group ? `<tr class="grp"><td colspan="5">${esc(it.group)}</td></tr>`
+        : `<tr><td class="c">${it.stt}</td><td>${esc(it.name)}${it.orig ? `<small>(thay ${esc(it.orig)})</small>` : ''}</td><td class="c">${esc(it.to || '')}</td>
+          <td class="task${it.hn ? ' hn' : ''}">${esc(it.task)}</td><td class="hn-note">${esc(it.hn)}</td></tr>`).join('')}</tbody></table>`;
+    return `<div class="tv-cols" style="--tv-fs:${fs.toFixed(2)}vh">${halves.map(table).join('')}</div>`;
+  }
+  function tvSeat(ctx) {
+    let grid;
+    if (ctx.seatFile) {
+      grid = `<div class="tv-grid" style="grid-template-columns:repeat(${ctx.seatFile.cols},auto)">${ctx.seatFile.rows.map(r => r.map(c =>
+        `<span class="f${c.t ? '' : ' e'}" style="grid-column:span ${c.span || 1}">${esc(c.t)}</span>`).join('')).join('')}</div>`;
+      return `<div class="tv-seat"><h2>SƠ ĐỒ ĐÁNH SỐ BÁO DANH – CHỖ NGỒI THÍ SINH</h2>${grid}<p>Sơ đồ theo file giáo viên điều hành tải lên.</p></div>`;
+    }
+    const g = BB.seatGrid(ctx.seats, ctx.seatMode);
+    grid = `<div class="tv-grid" style="grid-template-columns:repeat(4,auto)">${g.map(r => r.map((v, c) =>
+      `<span class="${v ? '' : 'e'}${c === 2 ? ' gap' : ''}">${v || ''}</span>`).join('')).join('')}</div>`;
+    return `<div class="tv-seat"><h2>SƠ ĐỒ ĐÁNH SỐ BÁO DANH – CHỖ NGỒI THÍ SINH</h2><div class="tv-board">BẢNG</div>${grid}
+      <p><b>Cách đánh số:</b> ${esc(BB.seatText(ctx.seats, ctx.seatMode))}</p></div>`;
+  }
+  function renderTv() {
+    const subjects = namedSubjects();
+    const s = subjects[tv.i];
+    if (!s) return closeTv();
+    const ctx = tvContext(s);
+    $('tvSubj').innerHTML = subjects.map((x, i) => `<option value="${i}">${esc(slotName(x).trim())}</option>`).join('');
+    $('tvSubj').value = String(tv.i);
+    document.querySelectorAll('[data-tv-page]').forEach(b => b.classList.toggle('on', +b.dataset.tvPage === tv.page));
+    $('tvPage').innerHTML = tv.page === 0
+      ? `<div class="tv-head"><b>${esc(ctx.school.toUpperCase())}</b><h2>BẢNG PHÂN CÔNG VÀ TÌNH HÌNH GIÁO VIÊN COI KIỂM TRA</h2>
+         <div class="tv-sub">KIỂM TRA ${esc(ctx.ky.toUpperCase())}</div></div>${tvInfo(ctx, s)}${tvTable(ctx)}`
+      : `${tvInfo(ctx, s)}${tvSeat(ctx)}`;
+    // thu nhỏ chữ cho Bảng 1 vừa khít một màn hình
+    const cols = $('tvPage').querySelector('.tv-cols');
+    if (cols) {
+      let fs = 2.6;
+      cols.style.setProperty('--tv-fs', fs + 'vh');
+      while (fs > 0.9 && [...cols.children].some(t => t.offsetHeight > cols.clientHeight)) {
+        fs -= 0.05;
+        cols.style.setProperty('--tv-fs', fs.toFixed(2) + 'vh');
+      }
+    }
+  }
+  function openTv(i) {
+    const subjects = namedSubjects();
+    if (!subjects[i] || !beforeExport(subjects, [subjects[i]])) return;
+    tv.i = i;
+    tv.page = 0;
+    $('tv').hidden = false;
+    document.body.classList.add('has-box-full');
+    renderTv();
+    const el = $('tv');
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) Promise.resolve(req.call(el)).catch(() => {});
+  }
+  function closeTv() {
+    $('tv').hidden = true;
+    document.body.classList.toggle('has-box-full', !!document.querySelector('.box-full'));
+    const d = document;
+    if (d.fullscreenElement === $('tv') || d.webkitFullscreenElement === $('tv')) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  }
+  $('outList').addEventListener('click', e => {
+    const b = e.target.closest('[data-tv]');
+    if (b) openTv(+b.dataset.tv);
+  });
+  $('tvSubj').addEventListener('change', e => {
+    tv.i = +e.target.value;
+    renderTv();
+  });
+  document.querySelectorAll('[data-tv-page]').forEach(b => b.addEventListener('click', () => {
+    tv.page = +b.dataset.tvPage;
+    renderTv();
+  }));
+  $('tvClose').addEventListener('click', closeTv);
+  $('tvFull').addEventListener('click', () => {
+    const el = $('tv');
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) Promise.resolve(req.call(el)).catch(() => toast('Trình duyệt chưa cho toàn màn hình. Thầy cô bấm phím F11.'));
+  });
+  document.addEventListener('keydown', e => {
+    if ($('tv').hidden) return;
+    if (e.key === 'Escape' && !document.fullscreenElement) closeTv();
+    else if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+      if (tv.page === 0) tv.page = 1;
+      else if (tv.i < namedSubjects().length - 1) {
+        tv.i++;
+        tv.page = 0;
+      }
+      renderTv();
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      if (tv.page === 1) tv.page = 0;
+      else if (tv.i > 0) {
+        tv.i--;
+        tv.page = 1;
+      }
+      renderTv();
+    }
+  });
+  window.addEventListener('resize', () => {
+    if (!$('tv').hidden) renderTv();
   });
 
   /* ---------- Xem toàn màn hình ---------- */
