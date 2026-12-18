@@ -1817,10 +1817,28 @@
     let m = state.ses ? store.get(sisoKeyOf(state.ses), null) : null;
     // Chưa nhập sĩ số cho buổi này: lấy theo danh sách số lượng học sinh từng phòng của khối
     const base = khoiPlan(state.ses);
-    if ((!m || typeof m !== 'object') && base) m = Object.fromEntries(Object.entries(expandRooms(base.phong)).map(([p, n]) => [p, String(n)]));
+    const planSizes = base ? expandRooms(base.phong) : null;
+    if ((!m || typeof m !== 'object') && base) m = Object.fromEntries(Object.entries(planSizes).map(([p, n]) => [p, String(n)]));
     if (!m || typeof m !== 'object') m = state.ses ? store.get(sisoKhoiKey(state.ses), {}) : {};
+    // Bản cũ khối 11 từng lưu 24 học sinh cho cả 25 phòng (tổng 600); tự thay bằng danh sách đúng 610.
+    const staleKhoi11 = String(state.ses?.khoi) === '11' && planSizes && Object.keys(planSizes).length === 25 &&
+      Object.keys(m || {}).length === 25 && Object.values(m || {}).every(v => String(v) === '24');
+    if (staleKhoi11) m = Object.fromEntries(Object.entries(planSizes).map(([p, n]) => [p, String(n)]));
     state.siso = m && typeof m === 'object' ? m : {};
+    if (staleKhoi11) saveSiSo();
+    syncSeatsToPlan();
     renderSiSo();
+  }
+  // Số chỗ trên sơ đồ theo sĩ số lớn nhất của buổi (khối 11: 25, khối 10: 24).
+  function syncSeatsToPlan() {
+    const base = khoiPlan(state.ses);
+    if (!base) return;
+    const maxSize = Math.max(...Object.values(expandRooms(base.phong)));
+    if (Number.isFinite(maxSize) && maxSize > 0) {
+      $('seats').value = clampInt(maxSize, 4, 48, 24);
+      store.set('seats', String($('seats').value));
+      seatPreview();
+    }
   }
   function saveSiSo() {
     if (!state.ses) return;
