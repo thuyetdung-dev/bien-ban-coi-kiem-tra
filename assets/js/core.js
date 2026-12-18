@@ -303,7 +303,9 @@ var BB = (function () {
     const list = session.list.map((t, i) => ({ ...t, idx: i, task: '' }));
     list.filter(t => /đh|điều hành/i.test(t.v)).forEach(t => (t.task = 'ĐH-GS'));
     // người thầy cô tự chọn làm hành lang / văn phòng (opt.pins: { tên: 'HL' | 'VP' })
-    const pins = opt.pins || {};
+    const pins = { ...(opt.pins || {}) };
+    // TTCM (nhóm trực đề) luôn trực đề, không nhận lựa chọn hành lang / văn phòng
+    list.filter(t => t.dhGroup).forEach(t => delete pins[t.name]);
     const hl = opt.hallways.slice();
     const pinHL = list.filter(t => !t.task && pins[t.name] === 'HL');
     pinHL.forEach(t => (t.task = hl.length ? hl.shift() : 'Hành lang'));
