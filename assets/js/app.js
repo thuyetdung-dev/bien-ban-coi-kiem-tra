@@ -1505,6 +1505,10 @@
   /* ---------- Ô số, cài đặt ---------- */
   function restoreSettings() {
     $('school').value = store.get('school', $('school').value);
+    // Danh sách hành lang cũ (6 vị trí, chưa tách dãy trước/sau khu B) đổi sang sơ đồ mới: khu B 6 vị trí, khu C 3 vị trí
+    const OLD_HALL = 'HL C – Lầu 1\nHL C – Lầu 2\nHL C – Lầu 3\nHL B – Lầu 1\nHL B – Lầu 2\nHL – Trệt';
+    const savedHall = store.get('hall', null);
+    if (savedHall && savedHall.replace(/\r/g, '').trim() === OLD_HALL) store.del('hall');
     $('hall').value = store.get('hall', $('hall').value);
     $('rooms').value = clampInt(store.get('rooms', 31), 1, 80, 31);
     $('seats').value = clampInt(store.get('seats', 24), 4, 48, 24);
