@@ -954,7 +954,8 @@
   const isDh = t => /đh|điều hành/i.test(t.v);
   function renderPins() {
     if (!state.ses) return;
-    const people = state.ses.list.filter(t => !isDh(t));
+    // Điều hành và nhóm trực đề (TTCM) không gác hành lang, văn phòng: không đưa vào danh sách chọn
+    const people = state.ses.list.filter(t => !isDh(t) && !t.dhGroup);
     const known = new Set(people.map(t => t.name));
     Object.keys(state.pins).forEach(n => known.has(n) || delete state.pins[n]);
     const btn = (t, k, label) =>
