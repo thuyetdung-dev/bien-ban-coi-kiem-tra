@@ -520,3 +520,9 @@ table.pc td.task .hv { display: block; margin-top: 3px; font-size: 13px; font-we
 .thay-pre li small { color: var(--muted); }
 .thay-pre .empty { border: 0; background: none; padding: 0; color: var(--muted); font-size: 14px; }
 @media (max-width: 720px) { .thay-form { grid-template-columns: 1fr; } }
+
+/* Link mang dữ liệu buổi thi sang máy khác */
+.share-box { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0 0; padding: 14px 16px; border: 1px dashed var(--primary); border-radius: var(--radius-sm); background: var(--primary-soft); }
+.share-box > div { flex: 1 1 320px; }
+.share-box .help { margin: 4px 0 0; }
+.share-out { flex: 1 1 100%; font-size: 13px; }

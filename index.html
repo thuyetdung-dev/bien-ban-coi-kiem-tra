@@ -224,6 +224,14 @@
         </div>
         <ul class="thay-pre" id="thayPreList"></ul>
       </details>
+      <div class="share-box">
+        <div>
+          <b>Mang sang máy khác (ví dụ tối nhập ở máy bàn, sáng mai dùng laptop)</b>
+          <p class="help">Bấm nút để lấy đường link của buổi này, rồi gửi link qua Zalo hoặc email cho chính mình. Sáng mai mở link đó trên laptop là có sẵn người gác thay, thư ký, môn thi, sĩ số, bốc thăm… đã nhập.</p>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm share-btn">Lấy link mang sang máy khác</button>
+        <input class="share-out" readonly hidden aria-label="Đường link của buổi này">
+      </div>
       <details class="more" id="pinBox">
         <summary>Tự chọn người gác hành lang, văn phòng <span class="pin-count" id="pinCount"></span></summary>
         <p class="help">Bấm vào tên để chọn. Người được chọn sẽ gác hành lang (theo thứ tự vị trí ở mục Thông tin in trên biên bản) hoặc làm văn phòng; những người còn lại trang tự phân công như thường. Không chọn ai thì trang tự chọn như trước.</p>
@@ -328,6 +336,14 @@ HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng là một ch�
       <div class="actions actions-left"><button class="btn btn-primary" id="zipBtn" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Tải tất cả các môn (.zip)</button></div>
       <div id="dlMsg" aria-live="polite"></div>
+      <div class="share-box mt">
+        <div>
+          <b>Mang sang máy khác</b>
+          <p class="help">Lấy đường link của buổi này (gồm cả bốc thăm, học sinh vắng, người gác thay) rồi gửi qua Zalo hoặc email; mở link trên máy khác là có đủ dữ liệu để in lại biên bản.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm share-btn">Lấy link mang sang máy khác</button>
+        <input class="share-out" readonly hidden aria-label="Đường link của buổi này">
+      </div>
     </div>
   </section>
 

@@ -19,6 +19,8 @@ Công cụ web miễn phí giúp giáo viên điều hành kỳ kiểm tra tạo
 4. Bấm "Phân công tự động", sửa lại nhiệm vụ nếu muốn. Trang tự báo phòng còn thiếu hoặc bị trùng. Ai báo gấp vào buổi thi (cùng tổ, tổ khác hay người ngoài file) thì gõ tên người gác ở cột "Người gác thay"; biên bản ghi tên người gác, kèm dòng "(thay …)".
 5. Tải file Word cho từng môn hoặc tải tất cả (.zip).
 
+**Đổi máy (tối nhập ở máy bàn, sáng dùng laptop):** ở bước 3 hoặc bước 5 bấm "Lấy link mang sang máy khác", gửi link qua Zalo hoặc email cho chính mình, rồi mở link đó trên máy kia. Link chứa dữ liệu đã nhập của buổi (người gác thay, thư ký, môn thi, sĩ số, bốc thăm, học sinh vắng); không có máy chủ nào lưu dữ liệu.
+
 Mọi file được xử lý ngay trên máy người dùng, không gửi lên máy chủ nào. Trang nhớ lựa chọn lần trước (môn, số phòng, người điều hành) ngay trên trình duyệt; nút "Xóa dữ liệu đã lưu" ở cuối trang để làm lại từ đầu.
 
 ## Cấu trúc thư mục
