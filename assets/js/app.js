@@ -1538,20 +1538,14 @@
   }
   /* ---------- Cách đánh số chỗ ngồi ---------- */
   const seatMode = () => (BB.SEAT_MODES.includes($('seatMode').value) ? $('seatMode').value : 'zz');
-  /* Môn sau trong buổi đổi cách đánh số để học sinh không ngồi cùng sơ đồ với môn trước:
-     ngang ↔ dọc (zíc-zắc ngang ↔ zíc-zắc dọc, ngang cùng chiều ↔ dọc từ trên xuống); môn thứ ba, thứ tư dùng hai kiểu còn lại. */
-  const SEAT_LABEL = { zz: 'hàng ngang zíc-zắc', ngang: 'hàng ngang cùng chiều', doc: 'dãy dọc từ trên xuống', doczz: 'dãy dọc zíc-zắc' };
-  const SEAT_PAIR = { zz: 'doczz', doczz: 'zz', ngang: 'doc', doc: 'ngang' };
-  const SEAT_ALT = { zz: 'ngang', ngang: 'zz', doc: 'doczz', doczz: 'doc' };
+  /* Môn sau trong buổi dùng sơ đồ "tách chỗ": hai em đã ngồi gần nhau ở môn trước (cạnh, trước – sau, chéo)
+     thì ở môn này ngồi xa nhau, không em nào ngồi lại chỗ cũ. Môn 1 theo cách đánh số đã chọn. */
+  const SEAT_LABEL = { zz: 'hàng ngang zíc-zắc', ngang: 'hàng ngang cùng chiều', doc: 'dãy dọc từ trên xuống', doczz: 'dãy dọc zíc-zắc', tron: 'sơ đồ tách chỗ (không ngồi gần bạn đã ngồi gần ở môn trước)' };
   const seatRotateOn = () => $('seatRotate').checked;
-  function seatModeFor(subject) {
-    const first = seatMode();
-    if (!seatRotateOn() || !subject) return first;
-    const i = Math.max(0, namedSubjects().findIndex(s => BB.subjectId(s) === BB.subjectId(subject)));
-    const cycle = [first, SEAT_PAIR[first], SEAT_ALT[first], SEAT_PAIR[SEAT_ALT[first]]];
-    return cycle[i % 4];
-  }
+  const seatStepFor = subject => (seatRotateOn() && subject ? Math.max(0, namedSubjects().findIndex(s => BB.subjectId(s) === BB.subjectId(subject))) : 0);
+  const seatModeFor = subject => (seatStepFor(subject) > 0 ? 'tron' : seatMode());
   function renderSeatPlan() {
+    if ($('seatPrev').childElementCount) renderSeatMore();
     const subj = namedSubjects();
     const box = $('seatPlan');
     if (state.seatFile || !seatRotateOn() || subj.length < 2) {
@@ -1560,9 +1554,27 @@
     }
     box.innerHTML = subj.map(s => `<li>${esc(slotName(s).trim() || 'Môn chưa đặt tên')}: ${SEAT_LABEL[seatModeFor(s)]}</li>`).join('');
   }
+  // Xem trước sơ đồ của các môn sau (bên cạnh sơ đồ môn 1)
+  function renderSeatMore() {
+    let box = $('seatPrevMore');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'seatPrevMore';
+      box.className = 'seat-more';
+      $('seatPrev').after(box);
+    }
+    const subj = namedSubjects();
+    if (state.seatFile || !seatRotateOn() || subj.length < 2) {
+      box.innerHTML = '';
+      return;
+    }
+    const mini = (g, title) => `<div class="seat-prev"><b class="sp-title">${esc(title)}</b><div class="sp-board">BẢNG</div>` +
+      g.map(r => `<div class="sp-row">${r.map((v, c) => `<span class="${v ? '' : 'e'}${c === 2 ? ' gap' : ''}">${v || ''}</span>`).join('')}</div>`).join('') + '</div>';
+    box.innerHTML = subj.slice(1).map((s, k) => mini(BB.seatGrid(nSeats(), 'tron', { base: seatMode(), step: k + 1 }), `Môn ${k + 2}: ${slotName(s).trim()}`)).join('');
+  }
   $('seatRotate').addEventListener('change', () => {
     store.set('seatRotate', seatRotateOn());
-    renderSeatPlan();
+    seatPreview();
     if (state.list) renderOut();
     toast(seatRotateOn() ? 'Môn sau sẽ đổi cách đánh số báo danh.' : 'Mọi môn dùng cùng một cách đánh số.');
   });
@@ -1584,12 +1596,18 @@
               .join('')}</div>`,
         )
         .join('');
+      renderSeatMore();
       $('seatHelp').textContent = `Biên bản sẽ in sơ đồ theo file "${F.name}" (${F.rows.length} hàng × ${F.cols} cột). Bấm "Bỏ file sơ đồ" để quay lại sơ đồ trang tự đánh số.`;
       return;
     }
-    $('seatHelp').textContent = 'Hình trên là sơ đồ sẽ in trong biên bản (bảng ở phía trên)';
+    $('seatHelp').textContent = namedSubjects().length > 1 && seatRotateOn()
+      ? 'Các hình trên là sơ đồ in trong biên bản của từng môn (bảng ở phía trên). Môn sau xếp tách chỗ: em nào đã ngồi gần nhau ở môn trước thì môn này ngồi xa nhau.'
+      : 'Hình trên là sơ đồ sẽ in trong biên bản (bảng ở phía trên)';
+    renderSeatMore();
     const g = BB.seatGrid(nSeats(), seatMode());
+    const subjNow = namedSubjects();
     $('seatPrev').innerHTML =
+      (subjNow.length > 1 && seatRotateOn() ? `<b class="sp-title">Môn 1: ${esc(slotName(subjNow[0]).trim())}</b>` : '') +
       '<div class="sp-board">BẢNG</div>' +
       g.map(r => `<div class="sp-row">${r.map((v, c) => `<span class="${v ? '' : 'e'}${c === 2 ? ' gap' : ''}">${v || ''}</span>`).join('')}</div>`).join('');
   }
@@ -1600,6 +1618,7 @@
     if (state.list) renderOut();
   });
   $('seats').addEventListener('input', seatPreview);
+  $('seats').addEventListener('change', seatPreview);
   /* ---------- File sơ đồ chỗ ngồi có sẵn ---------- */
   async function loadSeatFile(f) {
     const msg = $('seatMsg');
@@ -2063,7 +2082,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
   function exportContext(ctx, subject, common, rotate) {
-    ctx = { ...ctx, hnRooms: hnRoomsOf(subject), seatMode: seatModeFor(subject) };
+    ctx = { ...ctx, hnRooms: hnRoomsOf(subject), seatMode: seatModeFor(subject), seatBase: seatMode(), seatStep: seatStepFor(subject) };
     if (subject.ca) {
       const status = inspectCa(subject, ctx.list);
       return {
@@ -2233,7 +2252,7 @@
         `<span class="f${c.t ? '' : ' e'}" style="grid-column:span ${c.span || 1}">${esc(c.t)}</span>`).join('')).join('')}</div>`;
       return `<div class="tv-seat"><h2>SƠ ĐỒ ĐÁNH SỐ BÁO DANH – CHỖ NGỒI THÍ SINH</h2>${grid}<p>Sơ đồ theo file giáo viên điều hành tải lên.</p></div>`;
     }
-    const g = BB.seatGrid(ctx.seats, ctx.seatMode);
+    const g = BB.seatGrid(ctx.seats, ctx.seatMode, { base: ctx.seatBase, step: ctx.seatStep });
     grid = `<div class="tv-grid" style="grid-template-columns:repeat(4,auto)">${g.map(r => r.map((v, c) =>
       `<span class="${v ? '' : 'e'}${c === 2 ? ' gap' : ''}">${v || ''}</span>`).join('')).join('')}</div>`;
     return `<div class="tv-seat"><h2>SƠ ĐỒ ĐÁNH SỐ BÁO DANH – CHỖ NGỒI THÍ SINH</h2><div class="tv-board">BẢNG</div>${grid}

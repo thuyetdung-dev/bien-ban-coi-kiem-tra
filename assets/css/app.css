@@ -591,3 +591,6 @@ label.check input { width: 18px; height: 18px; min-height: 0; margin-top: 2px; f
 .tv-seat p { font-size: 2vh; max-width: 80vw; text-align: center; }
 .out-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .out-btns .btn { flex: 1 1 auto; }
+
+.seat-more { display: inline-flex; flex-wrap: wrap; gap: 10px; vertical-align: top; margin-left: 10px; }
+.seat-prev .sp-title { font-size: 12px; color: var(--ink-2); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

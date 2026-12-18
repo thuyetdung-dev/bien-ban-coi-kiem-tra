@@ -781,12 +781,13 @@ var BB = (function () {
       ),
     ];
     const mode = SEAT_MODES.includes(ctx.seatMode) ? ctx.seatMode : 'zz';
-    const grid = seatGrid(seats, mode);
+    const grid = seatGrid(seats, mode, { base: ctx.seatBase, step: ctx.seatStep });
     const byCol = mode === 'doc' || mode === 'doczz';
+    const mixed = mode === 'tron';
     for (let k = 0; k < nr; k++) {
       const nums = grid[k];
       const lab = v => (v ? String(v) : '');
-      const ar = byCol ? '' : mode === 'ngang' || k % 2 === 0 ? '→' : '←';
+      const ar = byCol || mixed ? '' : mode === 'ngang' || k % 2 === 0 ? '→' : '←';
       // kiểu hàng ngang cùng chiều: không vẽ mũi tên giữa hai chỗ trống
       const arL = mode === 'ngang' && !(nums[0] && nums[1]) ? '' : ar,
         arR = mode === 'ngang' && !(nums[2] && nums[3]) ? '' : ar;
@@ -804,7 +805,7 @@ var BB = (function () {
       if (k < nr - 1) {
         // mũi tên giữa hai hàng bàn
         const down = i => {
-          if (i % 2) return '';
+          if (i % 2 || mixed) return '';
           const c = i / 2;
           if (byCol) {
             if (!nums[c] || !grid[k + 1][c]) return '';
@@ -1324,8 +1325,71 @@ var BB = (function () {
   }
 
   /* Sơ đồ chỗ ngồi: 4 dãy bàn, trả về các hàng (từ bàn đầu), mỗi hàng 4 số (0 = chỗ trống) */
-  const SEAT_MODES = ['zz', 'ngang', 'doc', 'doczz'];
-  function seatGrid(seatsIn, mode) {
+  const SEAT_MODES = ['zz', 'ngang', 'doc', 'doczz', 'tron'];
+  /* Sơ đồ "tách chỗ" cho môn sau: hai em đã ngồi gần nhau ở môn trước (cạnh, trước – sau, chéo, kể cả cách lối đi)
+     thì ở môn này không ngồi gần nhau, và không em nào ngồi lại đúng chỗ cũ. Kết quả cố định theo số chỗ, kiểu môn 1 và thứ tự môn. */
+  const mixCache = {};
+  function mixGrid(seats, base, step) {
+    const key = seats + '|' + base + '|' + step;
+    if (mixCache[key]) return mixCache[key];
+    let prev = plainGrid(seats, SEAT_MODES.includes(base) && base !== 'tron' ? base : 'zz');
+    for (let k = 1; k <= step; k++) prev = nextMix(prev, seats, k, true) || nextMix(prev, seats, k, false) || fallbackMix(prev, seats);
+    return (mixCache[key] = prev);
+  }
+  function nextMix(prevGrid, seats, k, strict) {
+    const cells = [],
+      pos = {};
+    prevGrid.forEach((row, r) => row.forEach((v, c) => {
+      if (v) {
+        cells.push({ r, c });
+        pos[v] = { r, c };
+      }
+    }));
+    // strict: cách lối đi giữa (cột 2 – cột 3) vẫn tính là gần; không strict: lối đi tách hai bên
+    const side = c => (c < 2 ? 0 : 1);
+    const near = (a, b) => Math.abs(a.r - b.r) <= 1 && Math.abs(a.c - b.c) <= 1 && (strict || side(a.c) === side(b.c));
+    const bad = Array.from({ length: seats + 1 }, () => new Set());
+    for (let a = 1; a <= seats; a++) for (let b = a + 1; b <= seats; b++) if (pos[a] && pos[b] && near(pos[a], pos[b])) bad[a].add(b), bad[b].add(a);
+    let seed = k * 7919 + seats * 31 + (strict ? 1 : 2);
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const order = cells.map(c => ({ c, k: rnd() })).sort((x, y) => x.k - y.k).map(x => x.c);
+    const at = new Map(),
+      used = new Set();
+    let steps = 0;
+    const ok = (s, cell) => {
+      if (pos[s].r === cell.r && pos[s].c === cell.c) return false;
+      for (const [t, pc] of at) if (bad[s].has(t) && near(cell, pc)) return false;
+      return true;
+    };
+    const dfs = s => {
+      if (s > seats) return true;
+      if (++steps > 250000) return false;
+      for (const cell of order) {
+        const id = cell.r * 4 + cell.c;
+        if (used.has(id) || !ok(s, cell)) continue;
+        used.add(id);
+        at.set(s, cell);
+        if (dfs(s + 1)) return true;
+        used.delete(id);
+        at.delete(s);
+      }
+      return false;
+    };
+    if (!dfs(1)) return null;
+    const g = prevGrid.map(row => row.map(() => 0));
+    for (const [s, cell] of at) g[cell.r][cell.c] = s;
+    return g;
+  }
+  // phòng quá ít chỗ, không tách được: đổi chiều hàng ngang ↔ dãy dọc
+  function fallbackMix(prevGrid, seats) {
+    const g = plainGrid(seats, 'doc');
+    return JSON.stringify(g) === JSON.stringify(prevGrid) ? plainGrid(seats, 'zz') : g;
+  }
+  function seatGrid(seatsIn, mode, opt = {}) {
+    if (mode === 'tron') return mixGrid(Math.max(4, seatsIn || 24), opt.base || 'zz', Math.max(1, opt.step || 1));
+    return plainGrid(seatsIn, mode);
+  }
+  function plainGrid(seatsIn, mode) {
     const seats = Math.max(4, seatsIn || 24),
       nr = Math.ceil(seats / 4);
     const g = [];
@@ -1346,6 +1410,8 @@ var BB = (function () {
   function seatText(seatsIn, mode) {
     const seats = Math.max(4, seatsIn || 24),
       nr = Math.ceil(seats / 4);
+    if (mode === 'tron')
+      return 'sơ đồ tách chỗ – các em đã ngồi gần nhau ở môn trước (cạnh nhau, trước – sau, chéo) được xếp xa nhau ở môn này; giám thị cho học sinh ngồi đúng số báo danh in trên sơ đồ.';
     if (mode === 'ngang')
       return `số báo danh chạy theo hàng ngang, hàng nào cũng từ trái sang phải – hàng 1 (1 → 4), hàng 2 (5 → 8), cứ thế đến số ${seats}.`;
     if (mode === 'doc')
