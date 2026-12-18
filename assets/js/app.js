@@ -1255,12 +1255,9 @@
   function renderThayPre() {
     if (!state.ses) return;
     const people = state.ses.list.filter(t => !isDh(t)).slice().sort((a, b) => lastName(a.name).localeCompare(lastName(b.name), 'vi') || a.name.localeCompare(b.name, 'vi'));
-    const sel = $('thayOrig');
-    const keep = sel.value;
-    sel.innerHTML = '<option value="">Chọn tên trong buổi này</option>' + people
+    $('thayOrigList').innerHTML = people
       .filter(t => !state.thay[t.name])
-      .map(t => `<option value="${esc(t.name)}">${esc(t.name)}${t.to ? ' · ' + esc(t.to) : ''}</option>`).join('');
-    sel.value = keep && !state.thay[keep] ? keep : '';
+      .map(t => `<option value="${esc(t.name)}">${esc(t.to || '')}</option>`).join('');
     const entries = Object.entries(state.thay);
     $('thayCount').textContent = entries.length ? `(${entries.length} người)` : '';
     $('thayPreList').innerHTML = entries.length
@@ -1272,21 +1269,70 @@
       : '<li class="empty">Chưa có ai báo nhờ gác thay trong buổi này.</li>';
     fillThayList();
   }
-  $('thayAdd').addEventListener('click', () => {
-    const orig = $('thayOrig').value;
-    const name = $('thayName').value.trim();
-    if (!orig) {
-      toast('Chọn giáo viên được phân công trước.', 'err');
-      $('thayOrig').focus();
-      return;
+  /* Gõ nhanh: so tên không phân biệt dấu, hoa thường; gõ một phần tên (ví dụ "hieu") cũng tìm được nếu chỉ có một người khớp */
+  const plain = x => keyOf(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  function findName(typed, people) {
+    const raw = BB.norm(String(typed).normalize('NFC')).replace(/\s*\(.*\)$/, '');
+    if (!raw) return { none: true };
+    const exact = people.find(t => keyOf(t.name) === keyOf(raw));
+    if (exact) return { hit: exact };
+    const q = plain(raw);
+    const same = people.filter(t => plain(t.name) === q);
+    if (same.length === 1) return { hit: same[0] };
+    const words = q.split(' ');
+    const many = people.filter(t => {
+      const n = plain(t.name);
+      return n.endsWith(' ' + q) || n.includes(q) || words.every(w => n.split(' ').includes(w));
+    });
+    if (many.length === 1) return { hit: many[0] };
+    return many.length ? { many } : { none: true, raw };
+  }
+  const sessionPeople = () => (state.ses ? state.ses.list.filter(t => !isDh(t) && !state.thay[t.name]) : []);
+  function resolveOrig() {
+    const r = findName($('thayOrig').value, sessionPeople());
+    if (r.hit) {
+      $('thayOrig').value = r.hit.name;
+      return r.hit.name;
     }
-    if (!name) {
-      toast('Gõ tên người gác thay.', 'err');
+    if (r.many) toast(`Có ${r.many.length} người khớp: ${r.many.slice(0, 5).map(t => t.name).join(', ')}${r.many.length > 5 ? '…' : ''}. Gõ thêm chữ cho rõ.`, 'err');
+    else toast($('thayOrig').value.trim() ? `Không có “${$('thayOrig').value.trim()}” trong buổi này (hoặc đã có người gác thay).` : 'Gõ tên giáo viên được phân công trước.', 'err');
+    $('thayOrig').focus();
+    return '';
+  }
+  function resolveSub() {
+    const typed = $('thayName').value.trim();
+    if (!typed) return { err: 'Gõ tên người gác thay.' };
+    const all = state.data ? state.data.teachers : [];
+    const busy = new Set([...(state.list || state.ses.list).map(t => keyOf(t.name)), ...Object.values(state.thay).map(x => keyOf(x.name))]);
+    const free = findName(typed, all.filter(t => !busy.has(keyOf(t.name))));
+    if (free.hit) return { name: free.hit.name };
+    if (free.many) return { err: `Có ${free.many.length} người khớp: ${free.many.slice(0, 5).map(t => t.name).join(', ')}${free.many.length > 5 ? '…' : ''}. Gõ thêm chữ cho rõ.` };
+    const r = findName(typed, all);
+    if (r.hit) return { name: r.hit.name };
+    if (r.many) return { err: `Có ${r.many.length} người khớp: ${r.many.slice(0, 5).map(t => t.name).join(', ')}${r.many.length > 5 ? '…' : ''}. Gõ thêm chữ cho rõ.` };
+    return { name: typed }; // người ngoài file
+  }
+  $('thayOrig').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (resolveOrig()) $('thayName').focus();
+  });
+  $('thayOrig').addEventListener('change', () => {
+    const r = findName($('thayOrig').value, sessionPeople());
+    if (r.hit) $('thayOrig').value = r.hit.name;
+  });
+  $('thayAdd').addEventListener('click', () => {
+    const orig = resolveOrig();
+    if (!orig) return;
+    const sub = resolveSub();
+    if (sub.err) {
+      toast(sub.err, 'err');
       $('thayName').focus();
       return;
     }
-    setThay(orig, name, $('thayTo').value);
+    setThay(orig, sub.name, $('thayTo').value);
     if (!state.thay[orig]) return; // không nhận (người này đang bận trong buổi)
+    $('thayOrig').value = '';
     $('thayName').value = '';
     $('thayTo').value = '';
     $('thayOrig').focus();
