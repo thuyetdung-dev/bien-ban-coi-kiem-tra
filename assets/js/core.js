@@ -161,7 +161,8 @@ var BB = (function () {
         const v = norm(row[s.col]);
         if (v) mark[s.col] = v;
       }
-      teachers.push({ name: n, to: norm(row[subjCol]), mark, dhGroup: Object.values(mark).some(v => /đh|điều hành/i.test(v)) });
+      // Nhóm điều hành – trực đề (tổ trưởng chuyên môn): có ô ĐH-GS hoặc ô ghi "Trực đề" ở bất kỳ buổi nào
+      teachers.push({ name: n, to: norm(row[subjCol]), mark, dhGroup: Object.values(mark).some(v => /đh|điều hành|trực\s*đề/i.test(v)) });
     }
     {
       let lastDh = -1;
