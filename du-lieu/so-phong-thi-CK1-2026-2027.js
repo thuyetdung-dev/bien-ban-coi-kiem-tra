@@ -54,7 +54,7 @@ window.SO_PHONG_THI = {
     '21/12/2026-Sáng-12': {
       1: {
         mon: ['Vật lý', 'Địa lý'],
-        ghiChu: ['File số lượng không xếp phòng GDKT&PL ở ca này; GDKT&PL có phòng ở lượt môn ghép sáng 22/12 (P.8–P.9).'],
+        ghiChu: ['Theo danh sách, ca này chỉ có Vật lý (P.1–P.12) và Địa lý (P.13–P.16). GDKT&PL kiểm tra ở lượt môn ghép sáng 22/12 (P.8–P.9).'],
       },
       2: {
         mon: ['Lịch sử', 'Tin học', 'Sinh học'],
