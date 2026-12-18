@@ -491,11 +491,22 @@
     inputs[inputs.length - 1].focus();
   });
 
-  const hallways = () =>
-    $('hall')
+  /* Vị trí hành lang: mỗi dòng "Tên: P.a–P.b" (phần phòng không bắt buộc).
+     Chỉ xếp người gác những hành lang có phòng thi được dùng trong buổi (phòng đầu ≤ số phòng thi). */
+  function hallLines() {
+    return $('hall')
       .value.split('\n')
       .map(s => s.trim())
-      .filter(Boolean);
+      .filter(Boolean)
+      .map(line => {
+        const m = /^(.*?)\s*:\s*(.*)$/.exec(line);
+        const name = (m ? m[1] : line).trim();
+        const nums = m ? (m[2].match(/\d+/g) || []).map(Number) : [];
+        return { name, from: nums.length ? Math.min(...nums) : null, to: nums.length ? Math.max(...nums) : null };
+      })
+      .filter(h => h.name);
+  }
+  const hallways = () => hallLines().filter(h => h.from == null || h.from <= nRooms()).map(h => h.name);
   const nRooms = () => clampInt($('rooms').value, 1, 80, 31);
   const nSeats = () => clampInt($('seats').value, 4, 48, 24);
 
@@ -955,7 +966,7 @@
         const who = th
           ? `${esc(th.name)}<small>${esc(th.to || 'chưa rõ môn')} · <span class="pin-thay">gác thay ${esc(t.name)}</span></small>`
           : `${esc(t.name)}<small>${esc(t.to)}</small>`;
-        return `<div class="pin-row${state.pins[t.name] ? ' on' : ''}${th ? ' sub' : ''}"><span class="pin-name">${who}</span>${btn(t, 'HL', 'Hành lang')}${btn(t, 'VP', 'Văn phòng')}</div>`;
+        return `<div class="pin-row${state.pins[t.name] ? ' on' : ''}${th ? ' thay' : ''}"><span class="pin-name">${who}</span>${btn(t, 'HL', 'Hành lang')}${btn(t, 'VP', 'Văn phòng')}</div>`;
       })
       .join('');
     const v = Object.values(state.pins);
@@ -1008,7 +1019,7 @@
       : need.spare > need.pos && need.pos === 0 ? '<p>Chưa có vị trí hành lang nào ở mục Thông tin in trên biên bản, nên mọi người còn lại làm văn phòng.</p>' : '';
     box.innerHTML =
       `<div>Buổi này có <b>${need.total} giáo viên</b>: ${need.dh} điều hành, ${need.td} trực đề, ${need.rooms} người coi ${need.rooms} phòng → còn <b>${Math.max(0, need.spare)} người</b> cho hành lang – văn phòng.</div>` +
-      `<div class="need-row"><span class="need${cls(nH, need.hl)}">Hành lang: cần ${need.hl} (đủ ${need.pos} vị trí) · đã chọn ${nH}</span>` +
+      `<div class="need-row"><span class="need${cls(nH, need.hl)}">Hành lang: cần ${need.hl} (${need.pos} vị trí có phòng thi P.1–P.${need.rooms}) · đã chọn ${nH}</span>` +
       `<span class="need${cls(nV, need.vp)}">Văn phòng: cần ${need.vp} · đã chọn ${nV}</span></div>` +
       (nH + nV && nH + nV < Math.max(0, need.spare) ? `<p class="help">Còn ${need.spare - nH - nV} chỗ chưa chọn: trang tự chọn thêm (ưu tiên GDTC, Tin, GDQP).</p>` : '') +
       lack;
@@ -1506,9 +1517,12 @@
   function restoreSettings() {
     $('school').value = store.get('school', $('school').value);
     // Danh sách hành lang cũ (6 vị trí, chưa tách dãy trước/sau khu B) đổi sang sơ đồ mới: khu B 6 vị trí, khu C 3 vị trí
-    const OLD_HALL = 'HL C – Lầu 1\nHL C – Lầu 2\nHL C – Lầu 3\nHL B – Lầu 1\nHL B – Lầu 2\nHL – Trệt';
+    const OLD_HALLS = [
+      'HL C – Lầu 1\nHL C – Lầu 2\nHL C – Lầu 3\nHL B – Lầu 1\nHL B – Lầu 2\nHL – Trệt',
+      'HL B – Lầu 1 trước\nHL B – Lầu 1 sau\nHL B – Lầu 2 trước\nHL B – Lầu 2 sau\nHL B – Lầu 3 trước\nHL B – Lầu 3 sau\nHL C – Lầu 1\nHL C – Lầu 2\nHL C – Lầu 3',
+    ];
     const savedHall = store.get('hall', null);
-    if (savedHall && savedHall.replace(/\r/g, '').trim() === OLD_HALL) store.del('hall');
+    if (savedHall && OLD_HALLS.includes(savedHall.replace(/\r/g, '').trim())) store.del('hall');
     $('hall').value = store.get('hall', $('hall').value);
     $('rooms').value = clampInt(store.get('rooms', 31), 1, 80, 31);
     $('seats').value = clampInt(store.get('seats', 24), 4, 48, 24);
