@@ -426,6 +426,8 @@
     state.hd = (hdSaved == null ? store.get('hdLast', '') : hdSaved) || '';
     const vang = store.get(vangKeyOf(state.ses), {});
     state.vang = vang && typeof vang === 'object' ? vang : {};
+    const kdSaved = store.get(kiemDemKeyOf(state.ses), {});
+    state.kiemDem = kdSaved && typeof kdSaved === 'object' ? kdSaved : {};
     const pins = store.get(pinKeyOf(state.ses), {});
     state.pins = pins && typeof pins === 'object' ? pins : {};
     renderPins();
@@ -1107,14 +1109,73 @@
       const ctx = exportContext(ctxBase, s, commonSubjects(), hvIsOn());
       const rows = BB.ordered(ctx.list).filter(t => t.thuBai);
       const nRoom = new Set(ctx.list.filter(t => /^P\.\d+$/.test(t.task)).map(t => t.task)).size;
+      const kd = kdOf(s);
+      const id = esc(BB.subjectId(s));
       people = Math.max(people, rows.length);
       const body = !nRoom
         ? `<li>${s.ca ? 'Nhập kết quả bốc thăm phòng gác của ca này thì trang chia phòng kiểm đếm.' : 'Chưa có phòng nào có giám thị.'}</li>`
-        : rows.map(t => `<li><span>${esc(t.name)}${t.orig ? ` <small>(thay ${esc(t.orig)})</small>` : ''}</span><b>${esc(t.thuBai)}</b></li>`).join('') || '<li>Buổi này chưa có người làm văn phòng.</li>';
-      return `<div class="thu-subj"><b>${esc(slotName(s).trim().toUpperCase())}</b> <small>${nRoom} phòng · ${rows.length} người kiểm đếm</small><ul>${body}</ul></div>`;
+        : rows.map(t => {
+            const k = esc(keyOf(t.name));
+            const manual = kd.tay[keyOf(t.name)] != null;
+            return `<li><span>${esc(t.name)}${t.orig ? ` <small>(thay ${esc(t.orig)})</small>` : ''}</span>
+              <input class="kd-in${manual ? ' tay' : ''}" data-kd-subj="${id}" data-kd-name="${k}" value="${esc(t.thuBai === '—' ? '' : t.thuBai)}" placeholder="P.1–3" aria-label="Phòng kiểm đếm của ${esc(t.name)}" title="Sửa phòng rồi bấm Enter; xóa trống để trang tự chia lại">
+              <button type="button" class="kd-del" data-kd-del="${id}|${k}" aria-label="Bỏ ${esc(t.name)} khỏi kiểm đếm" title="Bỏ người này khỏi kiểm đếm">×</button></li>`;
+          }).join('') || '<li>Buổi này chưa có người làm văn phòng.</li>';
+      const removed = ctx.kiemDemBo.length
+        ? `<p class="kd-bo">Đã bỏ: ${ctx.kiemDemBo.map(t => `<button type="button" class="kd-add" data-kd-add="${id}|${esc(keyOf(t.name))}" title="Thêm lại vào kiểm đếm">+ ${esc(t.name)}</button>`).join(' ')}</p>` : '';
+      const thieu = ctx.kiemDemThieu.length ? `<p class="kd-warn">Chưa có người kiểm đếm: ${esc(ranges(ctx.kiemDemThieu))}</p>` : '';
+      const reset = kd.bo.length || Object.keys(kd.tay).length ? `<button type="button" class="btn btn-ghost btn-sm" data-kd-reset="${id}">Chia lại tự động</button>` : '';
+      return `<div class="thu-subj"><b>${esc(slotName(s).trim().toUpperCase())}</b> <small>${nRoom} phòng · ${rows.length} người kiểm đếm</small><ul>${body}</ul>${thieu}${removed}${reset}</div>`;
     }).join('');
     $('thuBaiCount').textContent = people ? `(${people} người kiểm đếm)` : '';
   }
+
+  function saveKiemDem() {
+    if (state.ses) store.set(kiemDemKeyOf(state.ses), state.kiemDem || {});
+    renderThuBai();
+  }
+  const kdSubject = id => namedSubjects().find(s => BB.subjectId(s) === id);
+  $('thuBaiList').addEventListener('change', e => {
+    const inp = e.target.closest('input[data-kd-subj]');
+    if (!inp) return;
+    const s = kdSubject(inp.dataset.kdSubj);
+    if (!s) return;
+    const kd = kdOf(s);
+    const v = inp.value.trim();
+    if (v) kd.tay[inp.dataset.kdName] = v;
+    else delete kd.tay[inp.dataset.kdName];
+    saveKiemDem();
+    toast(v ? 'Đã sửa phòng kiểm đếm; các phòng còn lại chia đều cho người khác.' : 'Đã bỏ sửa tay, trang tự chia lại.');
+  });
+  $('thuBaiList').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.closest('input[data-kd-subj]')) {
+      e.preventDefault();
+      e.target.blur();
+    }
+  });
+  $('thuBaiList').addEventListener('click', e => {
+    const del = e.target.closest('[data-kd-del]'),
+      add = e.target.closest('[data-kd-add]'),
+      reset = e.target.closest('[data-kd-reset]');
+    if (del) {
+      const [id, name] = del.dataset.kdDel.split('|');
+      const kd = kdOf(kdSubject(id));
+      if (!kd.bo.includes(name)) kd.bo.push(name);
+      delete kd.tay[name];
+      saveKiemDem();
+      toast('Đã bỏ khỏi kiểm đếm; phòng được chia lại cho người khác.');
+    } else if (add) {
+      const [id, name] = add.dataset.kdAdd.split('|');
+      const kd = kdOf(kdSubject(id));
+      kd.bo = kd.bo.filter(n => n !== name);
+      saveKiemDem();
+    } else if (reset) {
+      const all = (state.kiemDem ||= {});
+      delete all[reset.dataset.kdReset];
+      saveKiemDem();
+      toast('Đã chia lại tự động.');
+    }
+  });
 
   /* ---------- Hoán vị phòng coi giữa các môn trong cùng buổi ---------- */
   // Bật sẵn. Môn đầu coi theo cột Nhiệm vụ; các môn sau mỗi giám thị dời sang phòng khác theo vòng tròn.
@@ -1443,6 +1504,7 @@
     siso: sisoKeyOf(ses),
     boc: caKeyOf(ses),
     nv: 'nhiemVu_' + sessionKey(ses),
+    kd: kiemDemKeyOf(ses),
   });
   const b64url = bytes => {
     let str = '';
@@ -2127,15 +2189,55 @@
     return out;
   }
   // Người kiểm đếm là người được phân công Văn phòng của buổi (không tính giám thị chỉ rảnh ở một môn/ca)
-  function withThuBai(ctx, vpNames) {
+  /* Thầy cô sửa tay: { môn: { bo: [tên], tay: { tên: 'P.1–3' } } }.
+     Người bị bỏ không kiểm đếm; người sửa tay giữ đúng phòng đã ghi; phòng còn lại chia đều cho những người còn lại. */
+  const kiemDemKeyOf = ses => 'kiemDem_' + sessionKey(ses);
+  const kdOf = subject => {
+    const all = (state.kiemDem ||= {});
+    const k = BB.subjectId(subject);
+    return (all[k] ||= { bo: [], tay: {} });
+  };
+  function parseRooms(text) {
+    const out = [];
+    String(text || '').split(/[,;]+/).forEach(part => {
+      const n = (part.match(/\d+/g) || []).map(Number);
+      if (n.length >= 2 && /[-–→>]|đến/.test(part)) for (let i = Math.min(n[0], n[1]); i <= Math.max(n[0], n[1]); i++) out.push(i);
+      else out.push(...n);
+    });
+    return [...new Set(out)].sort((a, b) => a - b);
+  }
+  const roomText = part => {
+    if (!part.length) return '';
+    const contiguous = part[part.length - 1] - part[0] === part.length - 1;
+    return part.length === 1 ? 'P.' + part[0] : contiguous ? `P.${part[0]}–${part[part.length - 1]}` : ranges(part);
+  };
+  function withThuBai(ctx, vpNames, subject) {
     const rooms = [...new Set(ctx.list.filter(t => /^P\.\d+$/.test(t.task)).map(t => +t.task.slice(2)))].sort((a, b) => a - b);
     const vp = BB.ordered(ctx.list).filter(t => t.task === 'Văn phòng' && vpNames.has(keyOf(t.name)));
-    const share = splitCount(rooms, vp);
-    return { ...ctx, list: ctx.list.map(t => (share.has(t) ? { ...t, thuBai: share.get(t) } : t)) };
+    const kd = subject ? kdOf(subject) : { bo: [], tay: {} };
+    const bo = new Set(kd.bo);
+    const share = new Map();
+    const taken = new Set();
+    for (const t of vp) {
+      const k = keyOf(t.name);
+      if (bo.has(k) || kd.tay[k] == null) continue;
+      const mine = parseRooms(kd.tay[k]).filter(p => rooms.includes(p));
+      mine.forEach(p => taken.add(p));
+      share.set(t, roomText(mine) || '—');
+    }
+    const auto = vp.filter(t => !bo.has(keyOf(t.name)) && !share.has(t));
+    splitCount(rooms.filter(p => !taken.has(p)), auto).forEach((v, t) => share.set(t, v));
+    const free = rooms.filter(p => !taken.has(p) && !auto.length);
+    return {
+      ...ctx,
+      kiemDemThieu: free,
+      kiemDemBo: vp.filter(t => bo.has(keyOf(t.name))),
+      list: ctx.list.map(t => (share.has(t) ? { ...t, thuBai: share.get(t) } : t)),
+    };
   }
   function exportContext(ctx, subject, common, rotate) {
     const vpNames = new Set(ctx.list.filter(t => t.task === 'Văn phòng').map(t => keyOf(t.name)));
-    return withThuBai(exportContextBase(ctx, subject, common, rotate), vpNames);
+    return withThuBai(exportContextBase(ctx, subject, common, rotate), vpNames, subject);
   }
   function exportContextBase(ctx, subject, common, rotate) {
     ctx = { ...ctx, hnRooms: hnRoomsOf(subject), seatMode: seatModeFor(subject) };
