@@ -167,6 +167,10 @@
         <div id="officialTimes" aria-live="polite"></div>
         <button type="button" id="useOfficialSchedule" class="btn btn-ghost btn-sm">Nạp lịch chính thức khối 12</button>
       </div>
+      <div id="roomPlan" class="schedule-note room-plan" hidden>
+        <div id="roomPlanText" aria-live="polite"></div>
+        <button type="button" id="roomPlanApply" class="btn btn-ghost btn-sm" hidden>Dùng số phòng và sĩ số theo danh sách</button>
+      </div>
       <div class="subj-head" aria-hidden="true"><span>Môn</span><span>Giờ làm bài</span><span></span></div>
       <div id="subjects"></div>
       <button class="btn btn-ghost btn-sm" id="addSubj" type="button">
@@ -351,6 +355,7 @@ HL – Trệt</textarea><p class="help" id="hallHelp">Mỗi dòng là một ch�
 <script src="assets/vendor/xlsx.full.min.js" defer></script>
 <script src="assets/vendor/docx.iife.js" defer></script>
 <script src="assets/vendor/jszip.min.js" defer></script>
+<script src="du-lieu/so-phong-thi-CK1-2026-2027.js" defer></script>
 <script src="assets/js/core.js" defer></script>
 <script src="assets/js/app.js" defer></script>
 </body>

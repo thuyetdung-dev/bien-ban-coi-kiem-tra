@@ -381,6 +381,7 @@
   // Cài đặt cũ có thể chứa giờ của buổi vừa xem. Lịch chính thức có bản chỉnh riêng theo đúng buổi và khối.
   const subjKeyOf = ses => officialFor(ses) ? 'lichChinhThuc_2026CK1_' + scheduleKey(ses) : 'subj_' + sessionKey(ses);
   const pinKeyOf = ses => 'pin_' + sessionKey(ses);
+  const roomsKeyOf = ses => 'rooms_' + sessionKey(ses);
   const tkKeyOf = ses => 'tk_' + sessionKey(ses);
   const hdKeyOf = ses => 'hd_' + sessionKey(ses);
   const vangKeyOf = ses => 'vang_' + sessionKey(ses);
@@ -400,7 +401,12 @@
     const official = officialFor(state.ses);
     state.subjects = Array.isArray(saved) && saved.length ? saved
       : official ? copySchedule(official) : [{ name: '', time: '' }, { name: '', time: '' }];
+    // Số phòng: buổi đã chỉnh tay thì giữ, chưa thì lấy theo danh sách số lượng học sinh của khối
+    const roomsSaved = store.get(roomsKeyOf(state.ses), null);
+    if (roomsSaved != null) $('rooms').value = clampInt(roomsSaved, 1, 80, 31);
+    else if (khoiRooms(state.ses)) $('rooms').value = khoiRooms(state.ses);
     state.caPlan = store.get(caKeyOf(state.ses), {}) || {};
+    prefillCa();
     state.sisoVangMon = '';
     $('assignBtn').textContent = 'Phân công tự động';
     renderSubjects();
@@ -447,6 +453,7 @@
     if (!state.ses) return;
     store.set(subjKeyOf(state.ses), state.subjects);
     updateScheduleReset();
+    renderRoomPlan();
   }
   const namedSubjects = () => state.subjects.filter(s => s.name.trim());
 
@@ -574,6 +581,132 @@
   const officialFor = ses => officialSchedule[scheduleKey(ses)];
   const hasOfficialCa = ses => officialFor(ses)?.some(subject => subject.ca);
 
+  /* ---------- Số phòng thi và sĩ số từng phòng (tệp du-lieu/so-phong-thi-CK1-2026-2027.js) ---------- */
+  const SPT = window.SO_PHONG_THI || null;
+  const monKey = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd')
+    .toLowerCase().replace(/y/g, 'i').replace(/[^a-z0-9]/g, '');
+  // { '1-12': 24, '13': 23 } -> { 1: 24, …, 13: 23 }
+  function expandRooms(spec) {
+    const out = {};
+    for (const [k, v] of Object.entries(spec || {})) {
+      const [a, b = a] = String(k).split('-').map(Number);
+      for (let p = a; p <= b; p++) out[p] = (out[p] || 0) + (+v || 0);
+    }
+    return out;
+  }
+  const sumOf = obj => Object.values(obj || {}).reduce((t, v) => t + (+v || 0), 0);
+  const khoiPlan = ses => (SPT && ses?.khoi && SPT.khoi?.[ses.khoi]) || null;
+  const khoiRooms = ses => Object.keys(expandRooms(khoiPlan(ses)?.phong)).length;
+  function monPlan(ses, name) {
+    const list = ses?.khoi && SPT?.mon?.[ses.khoi];
+    if (!list) return null;
+    const found = Object.keys(list).find(m => monKey(m) === monKey(name));
+    return found ? { name: found, ...list[found] } : null;
+  }
+  /* Phòng của một môn (hoặc một ca) trong buổi: { parts, sizes: {phòng: số HS}, rooms: [phòng], total, all } */
+  function roomPlan(ses, subject) {
+    const base = khoiPlan(ses);
+    if (!base || !subject) return null;
+    let parts, notes = [];
+    if (subject.ca) {
+      const ca = SPT.ca?.[scheduleKey(ses)]?.[subject.ca];
+      if (!ca) return null;
+      parts = (ca.mon || []).map(n => monPlan(ses, n)).filter(Boolean);
+      notes = [...(ca.ghiChu || [])];
+    } else {
+      const m = monPlan(ses, subject.name);
+      parts = [m || { name: 'Cả khối', phong: base.phong, hoaNhap: base.hoaNhap, all: true }];
+    }
+    const sizes = {};
+    parts.forEach(p => {
+      p.sizes = expandRooms(p.phong);
+      for (const [r, n] of Object.entries(p.sizes)) sizes[r] = (sizes[r] || 0) + n;
+      notes.push(...(p.ghiChu || []));
+    });
+    const rooms = Object.keys(sizes).map(Number).sort((a, b) => a - b);
+    if (!rooms.length) return null;
+    return { parts, sizes, rooms, total: sumOf(sizes), notes, all: parts.length === 1 && !!parts[0].all };
+  }
+  // Môn chung (không theo ca) chỉ thi ở một phần các phòng, ví dụ Tiếng Anh khối 12: 18/27 phòng
+  function partialPlan(subject) {
+    if (!subject || subject.ca) return null;
+    const plan = roomPlan(state.ses, subject);
+    return plan && !plan.all ? plan : null;
+  }
+  const hnText = hn => {
+    if (!hn) return '';
+    if (typeof hn === 'number') return `${hn} HSHN`;
+    const parts = Object.entries(hn).map(([k, v]) => `${k} ${v}`);
+    return parts.length ? `HSHN: ${parts.join(', ')}` : '';
+  };
+  const roomSpan = spec => ranges(Object.keys(expandRooms(spec)).map(Number).sort((a, b) => a - b));
+
+  function renderRoomPlan() {
+    const box = $('roomPlan');
+    const base = khoiPlan(state.ses);
+    box.hidden = !base;
+    if (!base) return;
+    const want = khoiRooms(state.ses);
+    const subjects = namedSubjects();
+    const items = subjects.map(s => {
+      const plan = roomPlan(state.ses, s);
+      if (!plan) return `<li>${esc(slotName(s))}: <span class="rp-warn">chưa có số phòng trong danh sách</span></li>`;
+      const head = `${esc(slotName(s))}: <b>${plan.rooms.length} phòng</b> (${esc(ranges(plan.rooms))}) · ${plan.total} HS`;
+      const detail = plan.all ? '' : plan.parts.map(p =>
+        `${esc(p.name)} ${esc(roomSpan(p.phong))} (${sumOf(p.sizes)} HS${p.hoaNhap ? ', ' + esc(hnText(p.hoaNhap)) : ''})`).join(' · ');
+      return `<li>${head}${detail ? `<small>${detail}</small>` : ''}</li>`;
+    });
+    const toHop = base.toHop ? Object.entries(base.toHop).map(([k, v]) => `${k} ${roomSpan({ [v]: 1 })}`).join(' · ') : '';
+    const notes = [...new Set(subjects.flatMap(s => roomPlan(state.ses, s)?.notes || []))];
+    const mismatch = nRooms() !== want;
+    $('roomPlanText').innerHTML =
+      `<b>Số phòng thi · Khối ${esc(state.ses.khoi)}: ${want} phòng, ${sumOf(expandRooms(base.phong))} học sinh</b>` +
+      (toHop || base.hoaNhap ? `<p class="rp-note">${esc([toHop && 'Tổ hợp ' + toHop, hnText(base.hoaNhap)].filter(Boolean).join(' · '))}</p>` : '') +
+      (items.length ? `<ul>${items.join('')}</ul>` : '') +
+      notes.map(n => `<p class="rp-note">${esc(n)}</p>`).join('') +
+      (mismatch ? `<p class="rp-note rp-warn">Ô Số phòng thi đang là ${nRooms()}, danh sách ghi ${want} phòng.</p>` : '');
+    $('roomPlanApply').hidden = !mismatch && sisoMatchesPlan();
+  }
+  function sisoMatchesPlan() {
+    const sizes = expandRooms(khoiPlan(state.ses)?.phong);
+    const m = siSo();
+    return Object.keys(sizes).every(p => String(m[p] || '') === String(sizes[p])) && Object.keys(m).length === Object.keys(sizes).length;
+  }
+  // Ca thi theo bốc thăm: phòng không có môn của ca thì "Không thi ca này", điền sẵn sĩ số. Không đè lựa chọn đã có.
+  function prefillCa() {
+    let changed = false;
+    for (const subject of caSubjects()) {
+      const plan = roomPlan(state.ses, subject);
+      if (!plan) continue;
+      const cells = (state.caPlan[subject.ca] ||= {});
+      for (let room = 1; room <= nRooms(); room++) {
+        const cell = (cells[room] ||= {});
+        const inPlan = plan.sizes[room] != null;
+        if (!cell.teacher && !inPlan) {
+          cell.teacher = inactiveRoom;
+          changed = true;
+        }
+        if (inPlan && !cell.size && cell.teacher !== inactiveRoom) {
+          cell.size = String(plan.sizes[room]);
+          changed = true;
+        }
+      }
+    }
+    if (changed && state.ses) store.set(caKeyOf(state.ses), state.caPlan);
+  }
+  $('roomPlanApply').addEventListener('click', () => {
+    const base = khoiPlan(state.ses);
+    if (!base) return;
+    $('rooms').value = khoiRooms(state.ses);
+    $('rooms').dispatchEvent(new Event('change'));
+    const sizes = expandRooms(base.phong);
+    fillSiSo(Object.fromEntries(Object.entries(sizes).map(([p, n]) => [p, String(n)])));
+    prefillCa();
+    if (state.list) renderTable();
+    renderRoomPlan();
+    toast(`Đã đặt ${khoiRooms(state.ses)} phòng và sĩ số từng phòng theo danh sách.`);
+  });
+
   const copySchedule = schedule => schedule.map(subject => ({ ...subject }));
   const caSubjects = () => state.subjects.filter(s => s.ca);
   const caKeyOf = ses => 'bocTham_' + sessionKey(ses);
@@ -607,6 +740,7 @@
     if (!schedule || !confirm('Nạp các môn và giờ của lịch chính thức cho buổi này? Danh sách môn đang hiển thị sẽ được thay bằng lịch của trường.')) return;
     state.subjects = copySchedule(schedule);
     saveSubjects();
+    prefillCa();
     renderSubjects();
     renderOfficialSchedule();
     state.list = null;
@@ -1207,6 +1341,14 @@
       if (state.list) renderTable();
     }),
   );
+  // Số phòng nhớ riêng từng buổi (khối 10, 11, 12 có số phòng khác nhau)
+  $('rooms').addEventListener('change', () => {
+    if (!state.ses) return;
+    if (nRooms() === khoiRooms(state.ses)) store.del(roomsKeyOf(state.ses));
+    else store.set(roomsKeyOf(state.ses), nRooms());
+    prefillCa();
+    if (state.list) renderCaPanel();
+  });
 
   /* =========================================================
      Bước 5 – xuất biên bản
@@ -1216,6 +1358,9 @@
   const sisoKhoiKey = ses => 'sisoK_' + (ses && ses.khoi ? ses.khoi : '');
   function loadSiSo() {
     let m = state.ses ? store.get(sisoKeyOf(state.ses), null) : null;
+    // Chưa nhập sĩ số cho buổi này: lấy theo danh sách số lượng học sinh từng phòng của khối
+    const base = khoiPlan(state.ses);
+    if ((!m || typeof m !== 'object') && base) m = Object.fromEntries(Object.entries(expandRooms(base.phong)).map(([p, n]) => [p, String(n)]));
     if (!m || typeof m !== 'object') m = state.ses ? store.get(sisoKhoiKey(state.ses), {}) : {};
     state.siso = m && typeof m === 'object' ? m : {};
     renderSiSo();
@@ -1252,6 +1397,7 @@
     const filled = Object.keys(m).length;
     const total = Object.values(m).reduce((t, v) => t + +v, 0);
     el.classList.remove('warn');
+    renderRoomPlan();
     if (!filled) {
       el.textContent = 'Chưa nhập sĩ số phòng nào. Cột Sĩ số của Bảng 3 sẽ để trống để ghi tay.';
       return;
@@ -1295,15 +1441,18 @@
       ? 'Ô “SBD vắng” dùng được khi đã có tên môn thi.'
       : selected.ca
         ? `Đang nhập SBD vắng của ${slotName(selected)}. Sĩ số riêng của ca được nhập ở bước 4.`
-        : `Đang nhập SBD vắng của môn ${selected.name.trim()}.`;
+        : partialPlan(selected)
+          ? `Đang nhập SBD vắng của môn ${selected.name.trim()} (${partialPlan(selected).rooms.length} phòng: ${ranges(partialPlan(selected).rooms)}; sĩ số lấy theo danh sách môn này).`
+          : `Đang nhập SBD vắng của môn ${selected.name.trim()}.`;
     const v = selected ? vangOf(selected) : {};
-    const m = selected?.ca ? inspectCa(selected, state.list ? listForWord() : []).sizes : siSo();
+    const part = partialPlan(selected);
+    const m = selected?.ca ? inspectCa(selected, state.list ? listForWord() : []).sizes : part ? part.sizes : siSo();
     document.querySelectorAll('#sisoGrid input[data-vroom]').forEach(inp => {
       const p = +inp.dataset.vroom;
       const list = v[p] || [];
       if (document.activeElement !== inp) inp.value = list.join(', ');
       inp.title = list.length ? `Vắng ${list.length}: ${list.join(', ')}` : '';
-      inp.disabled = !selected || (selected.ca && caCell(selected, p).teacher === inactiveRoom);
+      inp.disabled = !selected || (selected.ca && caCell(selected, p).teacher === inactiveRoom) || (part && part.sizes[p] == null);
       inp.classList.toggle('has', list.length > 0);
       const cm = $('sisoGrid').querySelector(`[data-cm="${p}"]`);
       cm.textContent = list.length ? (m[p] ? `Có mặt ${Math.max(0, +m[p] - list.length)}` : `Vắng ${list.length}`) : '';
@@ -1486,13 +1635,22 @@
     $('outList').innerHTML = subj.length
       ? subj
           .map(
-            (s, i) => `<div class="out"><b>${esc(slotName(s).trim().toUpperCase())}</b><small>${esc(s.time.trim() || 'Chưa nhập giờ làm bài')}<br>${esc(parts)}${s.ca ? ', theo kết quả bốc thăm' : commonSubjects().indexOf(s) > 0 && hvActive() ? ', giám thị đổi phòng' : ''}${vangCount(s) ? esc(`, ${vangCount(s)} HS vắng`) : ''}</small>
+            (s, i) => `<div class="out"><b>${esc(slotName(s).trim().toUpperCase())}</b><small>${esc(s.time.trim() || 'Chưa nhập giờ làm bài')}${roomCountText(s)}<br>${esc(parts)}${s.ca ? ', theo kết quả bốc thăm' : commonSubjects().indexOf(s) > 0 && hvActive() ? ', giám thị đổi phòng' : ''}${vangCount(s) ? esc(`, ${vangCount(s)} HS vắng`) : ''}</small>
       <button type="button" class="btn btn-primary" data-out="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Tải file Word</button></div>`,
           )
           .join('')
       : '<p class="empty">Chưa có môn thi. Thầy cô nhập môn ở bước 3.</p>';
     $('zipBtn').disabled = subj.length < 2 || $('zipBtn').classList.contains('busy');
     $('zipBtn').title = subj.length < 2 ? 'Cần ít nhất 2 môn để tải chung một file .zip' : '';
+  }
+
+  function roomCountText(s) {
+    if (s.ca) {
+      const n = state.list ? inspectCa(s).active : 0;
+      return n ? ` · ${n} phòng` : '';
+    }
+    const plan = partialPlan(s);
+    return ` · ${plan ? plan.rooms.length : nRooms()} phòng`;
   }
 
   /* ---------- Học sinh vắng thi (in vào cột "SBD học sinh vắng" của Bảng 3) ---------- */
@@ -1514,7 +1672,7 @@
     const blocks = subj
       .map(s => {
         const v = vangOf(s);
-        const rooms = s.ca ? [...inspectCa(s).rooms.keys()] : commonRooms;
+        const rooms = s.ca ? [...inspectCa(s).rooms.keys()] : partialPlan(s) ? commonRooms.filter(p => partialPlan(s).sizes[p] != null) : commonRooms;
         const ps = Object.keys(v).map(Number).sort((a, b) => a - b);
         if (!ps.length) return '';
         const rows = ps
@@ -1574,7 +1732,17 @@
       };
     }
     const index = common.indexOf(subject);
-    return rotate && index > 0 ? { ...ctx, list: BB.rotateRooms(ctx.list, index, common.length) } : ctx;
+    const out = rotate && index > 0 ? { ...ctx, list: BB.rotateRooms(ctx.list, index, common.length) } : ctx;
+    // Môn chỉ thi ở một phần các phòng (ví dụ Tiếng Anh khối 12: P.1–P.18): giám thị các phòng còn lại về văn phòng
+    const plan = partialPlan(subject);
+    if (!plan) return out;
+    const inPlan = new Set(plan.rooms);
+    return {
+      ...out,
+      rooms: Math.max(...plan.rooms),
+      siSo: Object.fromEntries(plan.rooms.map(p => [p, String(plan.sizes[p])])),
+      list: out.list.map(t => (/^P\.\d+$/.test(t.task) && !inPlan.has(+t.task.slice(2)) ? { ...t, task: 'Văn phòng' } : t)),
+    };
   }
 
   function checkCaBeforeExport(subjects) {
