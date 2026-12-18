@@ -414,7 +414,9 @@
     renderSubjects();
     renderOfficialSchedule();
     state.list = null;
-    state.thay = hasOfficialCa(state.ses) ? store.get('thay_' + sessionKey(state.ses), {}) || {} : {};
+    const thaySaved = store.get('thay_' + sessionKey(state.ses), {});
+    state.thay = thaySaved && typeof thaySaved === 'object' ? thaySaved : {};
+    Object.keys(state.thay).forEach(n => state.ses.list.some(t => t.name === n) || delete state.thay[n]);
     state.commonOverrides = hasOfficialCa(state.ses) ? store.get('nhiemVu_' + sessionKey(state.ses), {}) || {} : {};
     state.tk = store.get(tkKeyOf(state.ses), '') || '';
     // Thư ký hội đồng thi: buổi chưa nhập thì lấy tên nhập gần nhất (thường cả kỳ là một người)
@@ -429,6 +431,7 @@
     $('tkInp').value = state.tk;
     $('hdInp').value = state.hd;
     fillTeacherList();
+    renderThayPre();
     tkHelp();
     $('s3Err').hidden = true;
     step(3);
@@ -1029,6 +1032,7 @@
     renderStats();
     renderHv();
     renderCaPanel();
+    renderThayPre();
     tkHelp();
   }
 
@@ -1148,22 +1152,23 @@
   // Người này đang bận gì trong buổi (trừ dòng của chính người được gác thay `orig`)? Không bận thì trả về ''.
   function busyAs(name, orig) {
     const k = keyOf(name);
-    const own = state.list.find(t => keyOf(t.name) === k);
+    const own = (state.list || state.ses.list).find(t => keyOf(t.name) === k);
     if (own) {
       if (state.thay[own.name]) return `có tên trong buổi này (${own.task || 'chưa có nhiệm vụ'}) và đang nhờ ${state.thay[own.name].name} gác thay`;
       return `đang có nhiệm vụ ${own.task || 'trong buổi này'}`;
     }
     const other = Object.keys(state.thay).find(o => o !== orig && keyOf(state.thay[o].name) === k);
     if (other) {
-      const t = state.list.find(x => x.name === other);
+      const t = (state.list || state.ses.list).find(x => x.name === other);
       return `đang gác thay cho ${other}${t && t.task ? ` (${t.task})` : ''}`;
     }
     return '';
   }
   // Gợi ý ở cột Người gác thay: chỉ người trong file chưa có nhiệm vụ và chưa gác thay ai trong buổi này
   function fillThayList() {
-    if (!state.data || !state.list) return;
-    const busy = new Set([...state.list.map(t => keyOf(t.name)), ...Object.values(state.thay).map(x => keyOf(x.name))]);
+    const people = state.list || state.ses?.list;
+    if (!state.data || !people) return;
+    const busy = new Set([...people.map(t => keyOf(t.name)), ...Object.values(state.thay).map(x => keyOf(x.name))]);
     const free = state.data.teachers.filter(t => !busy.has(keyOf(t.name)));
     const seen = new Set();
     $('thayList').innerHTML = free
@@ -1178,7 +1183,7 @@
     if (th.inFile) return `<td data-l="Tổ" class="to-sub">${esc(th.to)}</td>`;
     return `<td data-l="Tổ" class="to-sub"><input class="to-in" list="toList" data-thay-to="${esc(t.name)}" value="${esc(th.to)}" placeholder="Gõ môn" autocomplete="off" aria-label="Môn của ${esc(th.name)}"></td>`;
   }
-  function setThay(orig, raw) {
+  function setThay(orig, raw, toRaw) {
     const name = BB.norm(String(raw).normalize('NFC')).replace(/\s*\(.*\)$/, '');
     const prev = state.thay[orig];
     if (keyOf(prev ? prev.name : '') === keyOf(name)) return; // không đổi gì
@@ -1191,7 +1196,7 @@
       if (why) {
         const shown = (state.data.teachers.find(t => keyOf(t.name) === keyOf(name)) || Object.values(state.thay).find(x => keyOf(x.name) === keyOf(name)) || { name }).name;
         toast(`${shown} ${why}, nên không gác thay cho ${orig} được. Thầy cô chọn người chưa có nhiệm vụ trong buổi.`, 'err');
-        const inp = $('pcTable').querySelector(`input[data-thay="${CSS.escape(orig)}"]`);
+        const inp = state.list ? $('pcTable').querySelector(`input[data-thay="${CSS.escape(orig)}"]`) : $('thayName');
         if (inp) {
           inp.value = prev ? prev.name : '';
           inp.focus();
@@ -1199,21 +1204,29 @@
         return;
       }
       const inFile = state.data.teachers.find(t => keyOf(t.name) === keyOf(name));
-      state.thay[orig] = inFile ? { name: inFile.name, to: inFile.to, inFile: true } : { name, to: '', inFile: false };
+      const to = BB.norm(toRaw || '');
+      state.thay[orig] = inFile ? { name: inFile.name, to: inFile.to, inFile: true } : { name, to, inFile: false };
       const th = state.thay[orig];
-      toast(inFile ? `${th.name} (${th.to || 'chưa rõ môn'}) gác thay cho ${orig}.` : `${th.name} gác thay cho ${orig}. Thầy cô gõ môn của người này ở cột Tổ.`);
+      toast(inFile || to ? `${th.name} (${th.to || 'chưa rõ môn'}) gác thay cho ${orig}.` : `${th.name} gác thay cho ${orig}. Thầy cô gõ môn của người này ở ${toRaw == null ? "cột Tổ của bảng phân công" : "ô Tổ / môn"}.`);
     }
-    if (hasOfficialCa(state.ses)) store.set('thay_' + sessionKey(state.ses), state.thay);
-    renderTable();
-    renderOut();
+    saveThay();
+    if (state.list) {
+      renderTable();
+      renderOut();
+    }
+    renderThayPre();
+  }
+  function saveThay() {
+    if (state.ses) store.set('thay_' + sessionKey(state.ses), state.thay);
   }
   $('pcTable').addEventListener('change', e => {
     const toIn = e.target.closest('input[data-thay-to]');
     if (toIn) {
       const th = state.thay[toIn.dataset.thayTo];
       if (th) th.to = BB.norm(toIn.value);
-      if (hasOfficialCa(state.ses)) store.set('thay_' + sessionKey(state.ses), state.thay);
+      saveThay();
       renderOut();
+      renderThayPre();
       return;
     }
     const inp = e.target.closest('input[data-thay]');
@@ -1235,6 +1248,57 @@
     renderOut();
     const again = $('pcTable').querySelector(`select[data-idx="${s.dataset.idx}"]`);
     if (again) again.focus();
+  });
+
+  /* ---------- Giáo viên đã báo nhờ gác thay: nhập ở bước 3, trước khi phân công ---------- */
+  function renderThayPre() {
+    if (!state.ses) return;
+    const people = state.ses.list.filter(t => !isDh(t)).slice().sort((a, b) => lastName(a.name).localeCompare(lastName(b.name), 'vi') || a.name.localeCompare(b.name, 'vi'));
+    const sel = $('thayOrig');
+    const keep = sel.value;
+    sel.innerHTML = '<option value="">Chọn tên trong buổi này</option>' + people
+      .filter(t => !state.thay[t.name])
+      .map(t => `<option value="${esc(t.name)}">${esc(t.name)}${t.to ? ' · ' + esc(t.to) : ''}</option>`).join('');
+    sel.value = keep && !state.thay[keep] ? keep : '';
+    const entries = Object.entries(state.thay);
+    $('thayCount').textContent = entries.length ? `(${entries.length} người)` : '';
+    $('thayPreList').innerHTML = entries.length
+      ? entries.map(([orig, th]) => {
+          const task = state.list?.find(t => t.name === orig)?.task;
+          return `<li><span><b>${esc(th.name)}</b>${th.to ? ` <small>(${esc(th.to)})</small>` : ''} gác thay <b>${esc(orig)}</b>${task ? ` <small>· ${esc(task)}</small>` : ''}</span>
+            <button type="button" class="btn btn-ghost btn-sm" data-thay-del="${esc(orig)}" aria-label="Bỏ người gác thay cho ${esc(orig)}">Bỏ</button></li>`;
+        }).join('')
+      : '<li class="empty">Chưa có ai báo nhờ gác thay trong buổi này.</li>';
+    fillThayList();
+  }
+  $('thayAdd').addEventListener('click', () => {
+    const orig = $('thayOrig').value;
+    const name = $('thayName').value.trim();
+    if (!orig) {
+      toast('Chọn giáo viên được phân công trước.', 'err');
+      $('thayOrig').focus();
+      return;
+    }
+    if (!name) {
+      toast('Gõ tên người gác thay.', 'err');
+      $('thayName').focus();
+      return;
+    }
+    setThay(orig, name, $('thayTo').value);
+    if (!state.thay[orig]) return; // không nhận (người này đang bận trong buổi)
+    $('thayName').value = '';
+    $('thayTo').value = '';
+    $('thayOrig').focus();
+  });
+  $('thayName').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      $('thayAdd').click();
+    }
+  });
+  $('thayPreList').addEventListener('click', e => {
+    const b = e.target.closest('[data-thay-del]');
+    if (b) setThay(b.dataset.thayDel, '');
   });
 
   /* ---------- Ô số, cài đặt ---------- */

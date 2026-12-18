@@ -210,6 +210,20 @@
           <p class="help" id="hdHelp">Tên này in dưới chỗ ký Thư ký hội đồng thi; để trống thì ghi người điều hành như trước.</p>
         </div>
       </div>
+      <details class="more" id="thayBox" open>
+        <summary>Giáo viên đã báo nhờ gác thay <span class="pin-count" id="thayCount"></span></summary>
+        <p class="help">Nhập trước khi bấm phân công. Người gác thay nhận đúng nhiệm vụ trang xếp cho người được thay; biên bản ghi tên người gác, kèm dòng "(thay …)". Ai báo gấp vào buổi thi thì nhập ở cột "Người gác thay" của bảng phân công (bước 4) như trước.</p>
+        <div class="thay-form">
+          <div class="field"><label for="thayOrig">Giáo viên được phân công</label>
+            <select id="thayOrig"><option value="">Chọn tên trong buổi này</option></select></div>
+          <div class="field"><label for="thayName">Người gác thay</label>
+            <input id="thayName" list="thayList" autocomplete="off" placeholder="Gõ hoặc chọn tên"></div>
+          <div class="field"><label for="thayTo">Tổ / môn (người ngoài file)</label>
+            <input id="thayTo" list="toList" autocomplete="off" placeholder="Tự điền nếu có trong file"></div>
+          <button type="button" class="btn btn-primary btn-sm" id="thayAdd">Thêm</button>
+        </div>
+        <ul class="thay-pre" id="thayPreList"></ul>
+      </details>
       <details class="more" id="pinBox">
         <summary>Tự chọn người gác hành lang, văn phòng <span class="pin-count" id="pinCount"></span></summary>
         <p class="help">Bấm vào tên để chọn. Người được chọn sẽ gác hành lang (theo thứ tự vị trí ở mục Thông tin in trên biên bản) hoặc làm văn phòng; những người còn lại trang tự phân công như thường. Không chọn ai thì trang tự chọn như trước.</p>

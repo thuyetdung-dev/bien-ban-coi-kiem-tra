@@ -15,7 +15,8 @@ Công cụ web miễn phí giúp giáo viên điều hành kỳ kiểm tra tạo
 1. Tải file Excel phân công coi kiểm tra toàn trường (có cột Họ và tên, Bộ môn, các buổi Sáng/Chiều; ô "ĐH-GS" đánh dấu người điều hành). Chưa có file thì tải [file mẫu](mau/PCCT_mau.xlsx) để xem cấu trúc.
 2. Chọn tên giáo viên điều hành hoặc chọn ngày, rồi chọn buổi.
 3. Nhập môn thi và giờ làm bài. Số phòng thi và sĩ số từng phòng của khối được điền sẵn theo danh sách số lượng học sinh từng phòng (khối 10: 33 phòng, khối 11: 25 phòng, khối 12: 27 phòng); các ca môn lựa chọn khối 12 được đánh dấu sẵn phòng có thi và sĩ số. Chỉnh lại nếu cần.
-4. Bấm "Phân công tự động", sửa lại nhiệm vụ nếu muốn. Trang tự báo phòng còn thiếu hoặc bị trùng. Ai nhờ người khác gác thay (cùng tổ, tổ khác hay người ngoài file) thì gõ tên người gác ở cột "Người gác thay"; biên bản ghi tên người gác, kèm dòng "(thay …)".
+   Giáo viên nào đã báo nhờ gác thay thì nhập ngay ở bước 3, mục "Giáo viên đã báo nhờ gác thay", trước khi phân công.
+4. Bấm "Phân công tự động", sửa lại nhiệm vụ nếu muốn. Trang tự báo phòng còn thiếu hoặc bị trùng. Ai báo gấp vào buổi thi (cùng tổ, tổ khác hay người ngoài file) thì gõ tên người gác ở cột "Người gác thay"; biên bản ghi tên người gác, kèm dòng "(thay …)".
 5. Tải file Word cho từng môn hoặc tải tất cả (.zip).
 
 Mọi file được xử lý ngay trên máy người dùng, không gửi lên máy chủ nào. Trang nhớ lựa chọn lần trước (môn, số phòng, người điều hành) ngay trên trình duyệt; nút "Xóa dữ liệu đã lưu" ở cuối trang để làm lại từ đầu.

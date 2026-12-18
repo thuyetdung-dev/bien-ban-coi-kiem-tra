@@ -510,3 +510,13 @@ table.pc td.task .hv { display: block; margin-top: 3px; font-size: 13px; font-we
   .subj:has(.ca-label) input[data-k='time'] { grid-row: 3; }
   .subj:has(.ca-label) .del { grid-row: 2 / span 2; }
 }
+
+/* Giáo viên đã báo nhờ gác thay (bước 3) */
+.thay-form { display: grid; grid-template-columns: 1.2fr 1.2fr 1fr auto; gap: 10px; align-items: end; margin-top: 10px; }
+.thay-form .field { margin: 0; }
+.thay-pre { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.thay-pre li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.thay-pre li span { flex: 1; min-width: 0; }
+.thay-pre li small { color: var(--muted); }
+.thay-pre .empty { border: 0; background: none; padding: 0; color: var(--muted); font-size: 14px; }
+@media (max-width: 720px) { .thay-form { grid-template-columns: 1fr; } }
