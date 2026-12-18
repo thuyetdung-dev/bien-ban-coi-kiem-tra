@@ -308,6 +308,11 @@ HL C – Lầu 3: P.32–P.35</textarea><p class="help" id="hallHelp">Mỗi dòn
       <h3 id="commonTitle" class="common-title" hidden>Phân công các môn thi chung</h3>
       <div class="stats" id="stats"></div>
       <div id="warn" aria-live="polite"></div>
+      <details class="more" id="thuBaiBox" open hidden>
+        <summary>Kiểm đếm bài trước khi niêm phong <span class="pin-count" id="thuBaiCount"></span></summary>
+        <p class="help">Giáo viên coi phòng mang bài xuống phòng điều hành; giáo viên văn phòng kiểm đếm bài các phòng được giao rồi mới niêm phong. Trang chia đều số phòng cho người làm văn phòng (chênh nhau tối đa 1 phòng), in ở cột "Kiểm đếm bài" của Bảng 1.</p>
+        <div id="thuBaiList" class="thu-bai"></div>
+      </details>
       <div class="actions actions-left"><button class="btn btn-ghost btn-sm" id="reassign" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M20 20v-6h-6M5 15a7 7 0 0 0 12 3M19 9A7 7 0 0 0 7 6"/></svg>Phân lại từ đầu</button></div>
       <div class="hv-box" id="hvBox" hidden>
