@@ -369,10 +369,10 @@ table.pc td.thay input { min-height: 40px; padding: 6px 10px; width: 100%; min-w
 /* Tự chọn người gác hành lang, văn phòng */
 #pinBox > summary { flex-wrap: wrap; column-gap: 8px; }
 .pin-count { font-weight: 400; color: var(--muted); font-size: .92em; }
-.pin-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 6px 14px; margin-top: 10px; max-height: 420px; overflow: auto; padding: 2px; }
+.pin-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 6px 14px; margin-top: 10px; max-height: 420px; overflow: auto; padding: 2px; }
 .pin-row { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .pin-row.on { border-color: var(--primary); background: var(--primary-soft); }
-.pin-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pin-name { flex: 1; min-width: 0; font-weight: 600; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
 .pin-name small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
 .pin-btn { min-height: 36px; padding: 4px 10px; border: 1px solid var(--line-2); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .pin-btn:hover { border-color: var(--primary); }
