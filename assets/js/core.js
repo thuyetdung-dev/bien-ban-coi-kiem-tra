@@ -559,6 +559,9 @@ var BB = (function () {
 
     /* --- Bảng 1: luôn vừa đúng 1 trang ngang (để in và trình chiếu lên tivi) --- */
     const list = ordered(ctx.list);
+    const HN = ctx.hnRooms || {};
+    const HN_FILL = 'FFD966',
+      HN_RED = 'C4122F';
     const GN = [
       'I. ĐIỀU HÀNH – TRỰC ĐỀ',
       `II. COI KIỂM TRA TẠI PHÒNG (P.1 – P.${ctx.rooms})`,
@@ -573,7 +576,8 @@ var BB = (function () {
         lastG = g;
       }
       // Người gác thay: tên người gác ở dòng trên, dòng dưới ghi (thay …) bằng chữ nghiêng nhỏ
-      items.push([String(i + 1), x.orig ? `${x.name}\n(thay ${x.orig})` : x.name, x.to, x.task]);
+      const hn = /^P\.\d+$/.test(x.task) && HN[x.task.slice(2)];
+      items.push([String(i + 1), x.orig ? `${x.name}\n(thay ${x.orig})` : x.name, x.to, x.task, hn ? hn.short : '']);
     });
     const n = list.length;
     // Chiều cao tính theo "dòng": dòng thường = 1, dòng tiêu đề nhóm = 1, dòng có (thay …) = TW
@@ -698,8 +702,8 @@ var BB = (function () {
           new TableRow({
             cantSplit: true,
             height: { value: r[1].includes('\n') ? noteRowH : rowH, rule: HeightRule.EXACT },
-            children: [r[0], r[1], r[2], r[3], '', '', '', ''].map((v, i) =>
-              cell(v, i, { fill, bold: i === 3, color: i === 3 ? NAVY : undefined }),
+            children: [r[0], r[1], r[2], r[3], '', '', '', r[4] || ''].map((v, i) =>
+              cell(v, i, { fill: i === 3 && r[4] ? HN_FILL : fill, bold: i === 3 || i === 7, color: i === 3 ? NAVY : i === 7 ? HN_RED : undefined }),
             ),
           }),
         );
@@ -856,6 +860,21 @@ var BB = (function () {
       .filter(x => /^P\.\d+$/.test(x.task))
       .map(x => ({ p: +x.task.slice(2), gv: x.name }))
       .sort((a, b) => a.p - b.p);
+    // Ghi chú dưới Bảng 2, 3: phòng có học sinh hòa nhập làm đề riêng (ô phòng tô màu)
+    function hnNote() {
+      const rows = roomList.filter(r => HN[r.p]);
+      if (!rows.length) return [];
+      return [
+        P(
+          [
+            t('Lưu ý: ', { bold: true, color: HN_RED, size: 20 }),
+            t('phòng tô màu có học sinh hòa nhập làm đề riêng – ', { italics: true, size: 20 }),
+            t(rows.map(r => `P.${r.p}: ${HN[r.p].label}`).join('; ') + '.', { bold: true, color: HN_RED, size: 20 }),
+          ],
+          { b: 60, a: 0 },
+        ),
+      ];
+    }
     function bigTable(kind, W) {
       let cols, heads, body;
       if (kind === 2) {
@@ -940,7 +959,9 @@ var BB = (function () {
                   width: { size: cols[j], type: WidthType.DXA },
                   borders: cb,
                   verticalAlign: VerticalAlign.CENTER,
-                  shading: i % 2 ? { type: ShadingType.CLEAR, fill: 'F5F8FC', color: 'auto' } : undefined,
+                  shading: j === roomCol && HN[roomList[i].p]
+                    ? { type: ShadingType.CLEAR, fill: HN_FILL, color: 'auto' }
+                    : i % 2 ? { type: ShadingType.CLEAR, fill: 'F5F8FC', color: 'auto' } : undefined,
                   margins: { left: 80, right: 60 },
                   children: [
                     P(t(v, { size: kind === 3 && j === 4 && v.length > 22 ? 18 : 22, bold: j === roomCol, color: j === roomCol ? NAVY : undefined }), {
@@ -1038,6 +1059,7 @@ var BB = (function () {
           info(W_P, false),
           spacer(100),
           bigTable(2, W_P),
+          ...hnNote(),
           sign(W_P),
         ],
       },
@@ -1049,6 +1071,7 @@ var BB = (function () {
           info(W_L, false),
           spacer(100),
           bigTable(3, W_L),
+          ...hnNote(),
           sign(W_L),
         ],
       },
