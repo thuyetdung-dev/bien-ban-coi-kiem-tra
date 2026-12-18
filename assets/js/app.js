@@ -2121,6 +2121,28 @@
     sync();
   })();
 
+  /* ---------- Phóng to mục gác thay, mục hành lang – văn phòng ra toàn màn hình (Esc hoặc bấm lại để thu nhỏ) ---------- */
+  function setBoxFull(box, on) {
+    const btn = box.querySelector('.box-full-btn');
+    box.classList.toggle('box-full', on);
+    document.body.classList.toggle('has-box-full', on);
+    if (on) box.open = true;
+    btn.setAttribute('aria-pressed', String(on));
+    btn.textContent = on ? '✕ Thu nhỏ (Esc)' : '⛶ Phóng to toàn màn hình';
+    if (on) box.scrollTop = 0;
+    else box.scrollIntoView({ block: 'start' });
+  }
+  document.querySelectorAll('.box-full-btn').forEach(btn =>
+    btn.addEventListener('click', () => {
+      const box = btn.closest('details');
+      setBoxFull(box, !box.classList.contains('box-full'));
+    }),
+  );
+  document.addEventListener('keydown', e => {
+    const box = document.querySelector('details.box-full');
+    if (e.key === 'Escape' && box) setBoxFull(box, false);
+  });
+
   /* ---------- Giao diện sáng / tối, xóa dữ liệu đã nhớ ---------- */
   $('themeBtn').addEventListener('click', () => {
     const root = document.documentElement;

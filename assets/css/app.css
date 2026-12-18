@@ -528,3 +528,10 @@ table.pc td.task .hv { display: block; margin-top: 3px; font-size: 13px; font-we
 .share-out { flex: 1 1 100%; font-size: 13px; }
 
 .pin-row .pin-thay { color: var(--danger); font-weight: 600; }
+
+/* Phóng to một mục (gác thay, hành lang – văn phòng) ra toàn màn hình */
+.box-full-btn { float: right; margin: 8px 0 4px 12px; }
+details.box-full { position: fixed; inset: 0; z-index: 30; margin: 0; border-radius: 0; overflow: auto; background: var(--surface); padding: 20px clamp(16px, 4vw, 48px); }
+details.box-full > summary { pointer-events: none; font-size: 20px; }
+details.box-full .pin-list { max-height: none; overflow: visible; }
+body.has-box-full { overflow: hidden; }
