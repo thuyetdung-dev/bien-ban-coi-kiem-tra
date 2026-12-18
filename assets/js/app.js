@@ -229,6 +229,7 @@
       if (!state.ses) step(2);
       if (!opt.quiet && (window.matchMedia('(max-width: 820px)').matches || !state.ses)) goToStep(2);
       if (!opt.quiet) toast(opt.builtin ? 'Đang dùng danh sách phân công có sẵn.' : `Đã đọc file ${f.name}.`);
+      applyShare();
     } catch (err) {
       if (request !== pcctRequest) return;
       msg.innerHTML = errorHtml(err, 'Không đọc được file phân công.');
@@ -414,7 +415,9 @@
     renderSubjects();
     renderOfficialSchedule();
     state.list = null;
-    state.thay = hasOfficialCa(state.ses) ? store.get('thay_' + sessionKey(state.ses), {}) || {} : {};
+    const thaySaved = store.get('thay_' + sessionKey(state.ses), {});
+    state.thay = thaySaved && typeof thaySaved === 'object' ? thaySaved : {};
+    Object.keys(state.thay).forEach(n => state.ses.list.some(t => t.name === n) || delete state.thay[n]);
     state.commonOverrides = hasOfficialCa(state.ses) ? store.get('nhiemVu_' + sessionKey(state.ses), {}) || {} : {};
     state.tk = store.get(tkKeyOf(state.ses), '') || '';
     // Thư ký hội đồng thi: buổi chưa nhập thì lấy tên nhập gần nhất (thường cả kỳ là một người)
@@ -429,6 +432,7 @@
     $('tkInp').value = state.tk;
     $('hdInp').value = state.hd;
     fillTeacherList();
+    renderThayPre();
     tkHelp();
     $('s3Err').hidden = true;
     step(3);
@@ -1029,6 +1033,7 @@
     renderStats();
     renderHv();
     renderCaPanel();
+    renderThayPre();
     tkHelp();
   }
 
@@ -1148,22 +1153,23 @@
   // Người này đang bận gì trong buổi (trừ dòng của chính người được gác thay `orig`)? Không bận thì trả về ''.
   function busyAs(name, orig) {
     const k = keyOf(name);
-    const own = state.list.find(t => keyOf(t.name) === k);
+    const own = (state.list || state.ses.list).find(t => keyOf(t.name) === k);
     if (own) {
       if (state.thay[own.name]) return `có tên trong buổi này (${own.task || 'chưa có nhiệm vụ'}) và đang nhờ ${state.thay[own.name].name} gác thay`;
       return `đang có nhiệm vụ ${own.task || 'trong buổi này'}`;
     }
     const other = Object.keys(state.thay).find(o => o !== orig && keyOf(state.thay[o].name) === k);
     if (other) {
-      const t = state.list.find(x => x.name === other);
+      const t = (state.list || state.ses.list).find(x => x.name === other);
       return `đang gác thay cho ${other}${t && t.task ? ` (${t.task})` : ''}`;
     }
     return '';
   }
   // Gợi ý ở cột Người gác thay: chỉ người trong file chưa có nhiệm vụ và chưa gác thay ai trong buổi này
   function fillThayList() {
-    if (!state.data || !state.list) return;
-    const busy = new Set([...state.list.map(t => keyOf(t.name)), ...Object.values(state.thay).map(x => keyOf(x.name))]);
+    const people = state.list || state.ses?.list;
+    if (!state.data || !people) return;
+    const busy = new Set([...people.map(t => keyOf(t.name)), ...Object.values(state.thay).map(x => keyOf(x.name))]);
     const free = state.data.teachers.filter(t => !busy.has(keyOf(t.name)));
     const seen = new Set();
     $('thayList').innerHTML = free
@@ -1178,7 +1184,7 @@
     if (th.inFile) return `<td data-l="Tổ" class="to-sub">${esc(th.to)}</td>`;
     return `<td data-l="Tổ" class="to-sub"><input class="to-in" list="toList" data-thay-to="${esc(t.name)}" value="${esc(th.to)}" placeholder="Gõ môn" autocomplete="off" aria-label="Môn của ${esc(th.name)}"></td>`;
   }
-  function setThay(orig, raw) {
+  function setThay(orig, raw, toRaw) {
     const name = BB.norm(String(raw).normalize('NFC')).replace(/\s*\(.*\)$/, '');
     const prev = state.thay[orig];
     if (keyOf(prev ? prev.name : '') === keyOf(name)) return; // không đổi gì
@@ -1191,7 +1197,7 @@
       if (why) {
         const shown = (state.data.teachers.find(t => keyOf(t.name) === keyOf(name)) || Object.values(state.thay).find(x => keyOf(x.name) === keyOf(name)) || { name }).name;
         toast(`${shown} ${why}, nên không gác thay cho ${orig} được. Thầy cô chọn người chưa có nhiệm vụ trong buổi.`, 'err');
-        const inp = $('pcTable').querySelector(`input[data-thay="${CSS.escape(orig)}"]`);
+        const inp = state.list ? $('pcTable').querySelector(`input[data-thay="${CSS.escape(orig)}"]`) : $('thayName');
         if (inp) {
           inp.value = prev ? prev.name : '';
           inp.focus();
@@ -1199,21 +1205,29 @@
         return;
       }
       const inFile = state.data.teachers.find(t => keyOf(t.name) === keyOf(name));
-      state.thay[orig] = inFile ? { name: inFile.name, to: inFile.to, inFile: true } : { name, to: '', inFile: false };
+      const to = BB.norm(toRaw || '');
+      state.thay[orig] = inFile ? { name: inFile.name, to: inFile.to, inFile: true } : { name, to, inFile: false };
       const th = state.thay[orig];
-      toast(inFile ? `${th.name} (${th.to || 'chưa rõ môn'}) gác thay cho ${orig}.` : `${th.name} gác thay cho ${orig}. Thầy cô gõ môn của người này ở cột Tổ.`);
+      toast(inFile || to ? `${th.name} (${th.to || 'chưa rõ môn'}) gác thay cho ${orig}.` : `${th.name} gác thay cho ${orig}. Thầy cô gõ môn của người này ở ${toRaw == null ? "cột Tổ của bảng phân công" : "ô Tổ / môn"}.`);
     }
-    if (hasOfficialCa(state.ses)) store.set('thay_' + sessionKey(state.ses), state.thay);
-    renderTable();
-    renderOut();
+    saveThay();
+    if (state.list) {
+      renderTable();
+      renderOut();
+    }
+    renderThayPre();
+  }
+  function saveThay() {
+    if (state.ses) store.set('thay_' + sessionKey(state.ses), state.thay);
   }
   $('pcTable').addEventListener('change', e => {
     const toIn = e.target.closest('input[data-thay-to]');
     if (toIn) {
       const th = state.thay[toIn.dataset.thayTo];
       if (th) th.to = BB.norm(toIn.value);
-      if (hasOfficialCa(state.ses)) store.set('thay_' + sessionKey(state.ses), state.thay);
+      saveThay();
       renderOut();
+      renderThayPre();
       return;
     }
     const inp = e.target.closest('input[data-thay]');
@@ -1236,6 +1250,165 @@
     const again = $('pcTable').querySelector(`select[data-idx="${s.dataset.idx}"]`);
     if (again) again.focus();
   });
+
+  /* ---------- Giáo viên đã báo nhờ gác thay: nhập ở bước 3, trước khi phân công ---------- */
+  function renderThayPre() {
+    if (!state.ses) return;
+    const people = state.ses.list.filter(t => !isDh(t)).slice().sort((a, b) => lastName(a.name).localeCompare(lastName(b.name), 'vi') || a.name.localeCompare(b.name, 'vi'));
+    const sel = $('thayOrig');
+    const keep = sel.value;
+    sel.innerHTML = '<option value="">Chọn tên trong buổi này</option>' + people
+      .filter(t => !state.thay[t.name])
+      .map(t => `<option value="${esc(t.name)}">${esc(t.name)}${t.to ? ' · ' + esc(t.to) : ''}</option>`).join('');
+    sel.value = keep && !state.thay[keep] ? keep : '';
+    const entries = Object.entries(state.thay);
+    $('thayCount').textContent = entries.length ? `(${entries.length} người)` : '';
+    $('thayPreList').innerHTML = entries.length
+      ? entries.map(([orig, th]) => {
+          const task = state.list?.find(t => t.name === orig)?.task;
+          return `<li><span><b>${esc(th.name)}</b>${th.to ? ` <small>(${esc(th.to)})</small>` : ''} gác thay <b>${esc(orig)}</b>${task ? ` <small>· ${esc(task)}</small>` : ''}</span>
+            <button type="button" class="btn btn-ghost btn-sm" data-thay-del="${esc(orig)}" aria-label="Bỏ người gác thay cho ${esc(orig)}">Bỏ</button></li>`;
+        }).join('')
+      : '<li class="empty">Chưa có ai báo nhờ gác thay trong buổi này.</li>';
+    fillThayList();
+  }
+  $('thayAdd').addEventListener('click', () => {
+    const orig = $('thayOrig').value;
+    const name = $('thayName').value.trim();
+    if (!orig) {
+      toast('Chọn giáo viên được phân công trước.', 'err');
+      $('thayOrig').focus();
+      return;
+    }
+    if (!name) {
+      toast('Gõ tên người gác thay.', 'err');
+      $('thayName').focus();
+      return;
+    }
+    setThay(orig, name, $('thayTo').value);
+    if (!state.thay[orig]) return; // không nhận (người này đang bận trong buổi)
+    $('thayName').value = '';
+    $('thayTo').value = '';
+    $('thayOrig').focus();
+  });
+  $('thayName').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      $('thayAdd').click();
+    }
+  });
+  $('thayPreList').addEventListener('click', e => {
+    const b = e.target.closest('[data-thay-del]');
+    if (b) setThay(b.dataset.thayDel, '');
+  });
+
+  /* ---------- Mang dữ liệu một buổi sang máy khác bằng đường link ----------
+     Không có máy chủ: mọi thứ thầy cô đã nhập cho buổi được nén vào phần sau dấu # của link.
+     Mở link trên máy khác là trang ghi lại vào trình duyệt của máy đó rồi mở đúng buổi. */
+  const SHARE_PARAM = 'buoi=';
+  const shareKeys = ses => ({
+    mon: subjKeyOf(ses),
+    thay: 'thay_' + sessionKey(ses),
+    pin: pinKeyOf(ses),
+    tk: tkKeyOf(ses),
+    hd: hdKeyOf(ses),
+    vang: vangKeyOf(ses),
+    phong: roomsKeyOf(ses),
+    siso: sisoKeyOf(ses),
+    boc: caKeyOf(ses),
+    nv: 'nhiemVu_' + sessionKey(ses),
+  });
+  const b64url = bytes => {
+    let str = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) str += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  const unb64url = str => Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const pipeBytes = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+  async function encodeShare(obj) {
+    const raw = new TextEncoder().encode(JSON.stringify(obj));
+    if (typeof CompressionStream === 'function') {
+      try {
+        return 'z' + b64url(await pipeBytes(raw, new CompressionStream('deflate-raw')));
+      } catch (e) {}
+    }
+    return 'j' + b64url(raw);
+  }
+  async function decodeShare(code) {
+    let bytes = unb64url(code.slice(1));
+    if (code[0] === 'z') bytes = await pipeBytes(bytes, new DecompressionStream('deflate-raw'));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  const isEmptyVal = v => v == null || v === '' || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
+  const sesName = ses => ses.label.trim().replace(/^–\s*/, '');
+
+  async function makeShareLink(btn) {
+    if (!state.ses) {
+      toast('Chọn buổi ở bước 2 trước.', 'err');
+      return;
+    }
+    const d = {};
+    for (const [k, key] of Object.entries(shareKeys(state.ses))) {
+      const v = store.get(key, null);
+      if (!isEmptyVal(v)) d[k] = v;
+    }
+    const url = location.origin + location.pathname + '#' + SHARE_PARAM + (await encodeShare({ v: 1, b: sessionKey(state.ses), d }));
+    const out = btn.parentElement.querySelector('.share-out');
+    out.hidden = false;
+    out.value = url;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    } catch (e) {}
+    out.focus();
+    out.select();
+    toast(copied ? 'Đã sao chép link. Dán vào Zalo hoặc email gửi cho chính mình, sáng mai mở link trên laptop.' : 'Chưa tự sao chép được: thầy cô chọn đường link bên dưới rồi bấm Ctrl + C.');
+  }
+  document.querySelectorAll('.share-btn').forEach(b => b.addEventListener('click', () => makeShareLink(b)));
+  document.querySelectorAll('.share-out').forEach(inp => inp.addEventListener('focus', () => inp.select()));
+
+  let pendingShare = null;
+  {
+    const i = location.hash.indexOf(SHARE_PARAM);
+    if (i >= 0) pendingShare = location.hash.slice(i + SHARE_PARAM.length);
+  }
+  async function applyShare() {
+    if (!pendingShare || !state.data) return;
+    const code = pendingShare;
+    pendingShare = null;
+    history.replaceState(null, '', location.pathname + location.search);
+    let pkg;
+    try {
+      pkg = await decodeShare(code);
+      if (!pkg || typeof pkg.d !== 'object') throw new Error('bad');
+    } catch (e) {
+      toast('Đường link bị thiếu hoặc hỏng. Thầy cô sao chép lại đủ cả đường link rồi mở lại.', 'err');
+      return;
+    }
+    const ses = state.data.sessions.find(x => sessionKey(x) === pkg.b);
+    if (!ses) {
+      toast('File phân công đang mở không có buổi thi trong link. Thầy cô chọn đúng file phân công rồi mở lại link.', 'err');
+      pendingShare = code;
+      return;
+    }
+    const keys = shareKeys(ses);
+    const had = ['thay', 'tk', 'boc', 'vang', 'pin'].some(k => !isEmptyVal(store.get(keys[k], null)));
+    if (had && !confirm(`Máy này đã có dữ liệu buổi ${sesName(ses)}. Thay bằng dữ liệu trong link?`)) return;
+    for (const [k, key] of Object.entries(keys)) {
+      if (k in pkg.d) store.set(key, pkg.d[k]);
+      else store.del(key);
+    }
+    if (pkg.d.hd) store.set('hdLast', pkg.d.hd);
+    $('dhSel').value = '';
+    $('dateSel').value = ses.date ? BB.fmtShort(ses.date) : '';
+    state.ses = null;
+    renderSessions();
+    state.ses = null;
+    pick(ses.id, true);
+    const n = Object.keys(pkg.d.thay || {}).length;
+    toast(`Đã nhận dữ liệu buổi ${sesName(ses)} từ link${n ? `, có ${n} người gác thay` : ''}.`);
+  }
 
   /* ---------- Ô số, cài đặt ---------- */
   function restoreSettings() {
