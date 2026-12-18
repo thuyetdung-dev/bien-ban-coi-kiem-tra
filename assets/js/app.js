@@ -419,7 +419,8 @@
     const thaySaved = store.get('thay_' + sessionKey(state.ses), {});
     state.thay = thaySaved && typeof thaySaved === 'object' ? thaySaved : {};
     Object.keys(state.thay).forEach(n => state.ses.list.some(t => t.name === n) || delete state.thay[n]);
-    state.commonOverrides = hasOfficialCa(state.ses) ? store.get('nhiemVu_' + sessionKey(state.ses), {}) || {} : {};
+    // Nhiệm vụ sửa tay (đổi phòng cho nhau…) nhớ theo buổi, có trong link mang sang máy khác
+    state.commonOverrides = store.get('nhiemVu_' + sessionKey(state.ses), {}) || {};
     state.tk = store.get(tkKeyOf(state.ses), '') || '';
     // Thư ký hội đồng thi: buổi chưa nhập thì lấy tên nhập gần nhất (thường cả kỳ là một người)
     const hdSaved = store.get(hdKeyOf(state.ses), null);
@@ -1048,10 +1049,8 @@
   $('hall').addEventListener('change', renderPins);
   $('rooms').addEventListener('change', renderPins);
   $('reassign').addEventListener('click', () => {
-    if (hasOfficialCa(state.ses)) {
-      state.commonOverrides = {};
-      store.del('nhiemVu_' + sessionKey(state.ses));
-    }
+    state.commonOverrides = {};
+    store.del('nhiemVu_' + sessionKey(state.ses));
     if (doAssign(true)) toast(caSubjects().length ? 'Đã phân công lại các môn thi chung.' : 'Đã phân công lại từ đầu.');
   });
 
@@ -1380,11 +1379,20 @@
     if (!s) return;
     const t = state.list.find(x => x.idx === +s.dataset.idx);
     if (t) {
-      t.task = s.value;
-      if (hasOfficialCa(state.ses)) {
-        state.commonOverrides[keyOf(t.name)] = t.task;
-        store.set('nhiemVu_' + sessionKey(state.ses), state.commonOverrides);
+      const old = t.task;
+      const want = s.value;
+      // Đổi phòng cho nhau: chọn phòng / vị trí hành lang đang có người thì hai người đổi nhiệm vụ cho nhau
+      const single = /^P\.\d+$/.test(want) || hallways().includes(want) || /^ĐH|^Trực đề /.test(want);
+      const other = single && want !== old ? state.list.find(x => x !== t && x.task === want) : null;
+      t.task = want;
+      if (other) {
+        other.task = old;
+        const nm = x => (state.thay[x.name] ? state.thay[x.name].name : x.name);
+        toast(`Đã đổi cho nhau: ${nm(t)} → ${want}, ${nm(other)} → ${old || 'chưa có nhiệm vụ'}.`);
       }
+      state.commonOverrides[keyOf(t.name)] = t.task;
+      if (other) state.commonOverrides[keyOf(other.name)] = other.task;
+      store.set('nhiemVu_' + sessionKey(state.ses), state.commonOverrides);
     }
     renderTable();
     renderOut();
