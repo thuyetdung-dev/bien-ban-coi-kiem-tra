@@ -962,7 +962,11 @@
     const nH = v.filter(x => x === 'HL').length,
       nV = v.filter(x => x === 'VP').length,
       nPos = hallways().length;
-    $('pinCount').textContent = nH || nV ? `(đã chọn ${nH} hành lang, ${nV} văn phòng)` : '';
+    const need = pinNeed();
+    $('pinCount').textContent = need
+      ? `(cần ${need.hl} hành lang, ${need.vp} văn phòng · đã chọn ${nH} + ${nV})`
+      : nH || nV ? `(đã chọn ${nH} hành lang, ${nV} văn phòng)` : '';
+    renderPinNeed(need, nH, nV);
     let warn = '';
     if (nH > nPos) warn = `Thầy cô chọn ${nH} người gác hành lang nhưng chỉ có ${nPos} vị trí hành lang. ${nH - nPos} người sau sẽ ghi "Hành lang". Thêm vị trí ở mục Thông tin in trên biên bản nếu cần.`;
     const free = people.length - nH - nV;
@@ -975,6 +979,39 @@
       $('pinList').after(box);
     }
     box.innerHTML = warn ? alertHtml('warn', 'Cần xem lại', `<p>${esc(warn)}</p>`) : '';
+  }
+  /* Số người cần cho hành lang và văn phòng trong buổi:
+     tổng giáo viên − điều hành − trực đề − số phòng thi = số người còn lại;
+     hành lang lấy theo số vị trí ở mục Thông tin in trên biên bản, còn lại làm văn phòng. */
+  function pinNeed() {
+    if (!state.ses || typeof BB === 'undefined') return null;
+    const subjects = namedSubjects().flatMap(s => (s.ca ? s.name.split('/').map(name => ({ name })) : [s]));
+    const base = BB.autoAssign(state.ses, { subjects, extraTrucDe: 0, rooms: 0, hallways: [], pins: {} });
+    const dh = base.filter(t => t.task === 'ĐH-GS').length;
+    const td = base.filter(t => /^Trực đề/.test(t.task)).length;
+    const total = base.length;
+    const rooms = nRooms();
+    const spare = total - dh - td - rooms;
+    const pos = hallways().length;
+    const hl = Math.max(0, Math.min(pos, spare));
+    return { total, dh, td, rooms, spare, pos, hl, vp: Math.max(0, spare - hl) };
+  }
+  function renderPinNeed(need, nH, nV) {
+    const box = $('pinNeed');
+    if (!need) {
+      box.innerHTML = '';
+      return;
+    }
+    const cls = (got, want) => (got === want ? ' ok' : got > want ? ' over' : '');
+    const lack = need.spare < 0
+      ? `<p class="need over">Thiếu ${-need.spare} người để coi đủ ${need.rooms} phòng: không còn ai cho hành lang, văn phòng. Thầy cô thêm người gác (người gác thay ngoài file) hoặc giảm số phòng.</p>`
+      : need.spare > need.pos && need.pos === 0 ? '<p>Chưa có vị trí hành lang nào ở mục Thông tin in trên biên bản, nên mọi người còn lại làm văn phòng.</p>' : '';
+    box.innerHTML =
+      `<div>Buổi này có <b>${need.total} giáo viên</b>: ${need.dh} điều hành, ${need.td} trực đề, ${need.rooms} người coi ${need.rooms} phòng → còn <b>${Math.max(0, need.spare)} người</b> cho hành lang – văn phòng.</div>` +
+      `<div class="need-row"><span class="need${cls(nH, need.hl)}">Hành lang: cần ${need.hl} (đủ ${need.pos} vị trí) · đã chọn ${nH}</span>` +
+      `<span class="need${cls(nV, need.vp)}">Văn phòng: cần ${need.vp} · đã chọn ${nV}</span></div>` +
+      (nH + nV && nH + nV < Math.max(0, need.spare) ? `<p class="help">Còn ${need.spare - nH - nV} chỗ chưa chọn: trang tự chọn thêm (ưu tiên GDTC, Tin, GDQP).</p>` : '') +
+      lack;
   }
   $('pinList').addEventListener('click', e => {
     const b = e.target.closest('button[data-pin]');
@@ -2125,8 +2162,8 @@
   function setBoxFull(box, on) {
     const btn = box.querySelector('.box-full-btn');
     box.classList.toggle('box-full', on);
-    document.body.classList.toggle('has-box-full', on);
-    if (on) box.open = true;
+    document.body.classList.toggle('has-box-full', !!document.querySelector('.box-full'));
+    if (on && box.tagName === 'DETAILS') box.open = true;
     btn.setAttribute('aria-pressed', String(on));
     btn.textContent = on ? '✕ Thu nhỏ (Esc)' : '⛶ Phóng to toàn màn hình';
     if (on) box.scrollTop = 0;
@@ -2134,13 +2171,13 @@
   }
   document.querySelectorAll('.box-full-btn').forEach(btn =>
     btn.addEventListener('click', () => {
-      const box = btn.closest('details');
+      const box = btn.closest('details, section.step');
       setBoxFull(box, !box.classList.contains('box-full'));
     }),
   );
   document.addEventListener('keydown', e => {
-    const box = document.querySelector('details.box-full');
-    if (e.key === 'Escape' && box) setBoxFull(box, false);
+    const open = document.querySelectorAll('.box-full');
+    if (e.key === 'Escape' && open.length) setBoxFull(open[open.length - 1], false);
   });
 
   /* ---------- Giao diện sáng / tối, xóa dữ liệu đã nhớ ---------- */
