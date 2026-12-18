@@ -283,6 +283,7 @@
     toast('Đã xóa file học sinh hòa nhập khỏi máy này.');
     $('hsFile').focus();
     if (state.list) renderOut();
+    if (state.ses) renderRoomPlan();
   });
 
   async function loadHs(f) {
@@ -309,6 +310,7 @@
       msg.innerHTML = errorHtml(err, 'Không đọc được danh sách học sinh hòa nhập.');
     }
     if (state.list) renderOut();
+    if (state.ses) renderRoomPlan();
   }
   const khoiOf = x => (String(x.lop).match(/^\d{1,2}/) || [''])[0];
   function hsStatsText(at) {
@@ -615,7 +617,7 @@
       notes = [...(ca.ghiChu || [])];
     } else {
       const m = monPlan(ses, subject.name);
-      parts = [m || { name: 'Cả khối', phong: base.phong, hoaNhap: base.hoaNhap, all: true }];
+      parts = [m || { name: 'Cả khối', phong: base.phong, hoaNhap: base.hoaNhap, phongHN: base.phongHN, all: true }];
     }
     const sizes = {};
     parts.forEach(p => {
@@ -639,6 +641,29 @@
     const parts = Object.entries(hn).map(([k, v]) => `${k} ${v}`);
     return parts.length ? `HSHN: ${parts.join(', ')}` : '';
   };
+  /* Phòng có học sinh hòa nhập (ô tô màu trong danh sách): { phòng: { n, short, label } }.
+     Danh sách không ghi số em thì lấy số HSHN của khối trong file hòa nhập (nếu có), không thì ghi "có HSHN". */
+  function hnRoomsOf(subject) {
+    const plan = roomPlan(state.ses, subject);
+    const out = {};
+    if (!plan) return out;
+    for (const part of plan.parts) {
+      for (const [room, v] of Object.entries(part.phongHN || {})) {
+        if (plan.sizes[room] == null) continue;
+        let n = v == null ? null : +v;
+        if (n == null && part.all) n = hsOfSession().length || null;
+        (out[room] ||= { items: [] }).items.push({ mon: part.all ? '' : part.name, n });
+      }
+    }
+    for (const e of Object.values(out)) {
+      e.n = e.items.every(i => i.n != null) ? e.items.reduce((t, i) => t + i.n, 0) : null;
+      e.short = e.n != null ? `${e.n} HN` : 'Có HN';
+      e.label = e.items.map(i => (i.mon ? i.mon + ' ' : '') + (i.n != null ? `${i.n} em` : 'có HSHN')).join(', ');
+    }
+    return out;
+  }
+  const hnRoomText = subject => Object.entries(hnRoomsOf(subject)).sort((a, b) => a[0] - b[0]).map(([p, e]) => `P.${p}: ${e.label}`).join(' · ');
+
   const roomSpan = spec => ranges(Object.keys(expandRooms(spec)).map(Number).sort((a, b) => a - b));
 
   function renderRoomPlan() {
@@ -654,7 +679,8 @@
       const head = `${esc(slotName(s))}: <b>${plan.rooms.length} phòng</b> (${esc(ranges(plan.rooms))}) · ${plan.total} HS`;
       const detail = plan.all ? '' : plan.parts.map(p =>
         `${esc(p.name)} ${esc(roomSpan(p.phong))} (${sumOf(p.sizes)} HS${p.hoaNhap ? ', ' + esc(hnText(p.hoaNhap)) : ''})`).join(' · ');
-      return `<li>${head}${detail ? `<small>${detail}</small>` : ''}</li>`;
+      const hn = hnRoomText(s);
+      return `<li>${head}${detail ? `<small>${detail}</small>` : ''}${hn ? `<small class="rp-hn">Học sinh hòa nhập làm đề riêng · ${esc(hn)}</small>` : ''}</li>`;
     });
     const toHop = base.toHop ? Object.entries(base.toHop).map(([k, v]) => `${k} ${roomSpan({ [v]: 1 })}`).join(' · ') : '';
     const notes = [...new Set(subjects.flatMap(s => roomPlan(state.ses, s)?.notes || []))];
@@ -1719,6 +1745,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
   function exportContext(ctx, subject, common, rotate) {
+    ctx = { ...ctx, hnRooms: hnRoomsOf(subject) };
     if (subject.ca) {
       const status = inspectCa(subject, ctx.list);
       return {

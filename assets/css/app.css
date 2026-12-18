@@ -481,6 +481,7 @@ table.pc td.task .hv { display: block; margin-top: 3px; font-size: 13px; font-we
 .room-plan > div { flex: 1 1 320px; }
 .room-plan li small { display: block; color: var(--ink-2); font-size: 13px; }
 .room-plan .rp-note { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); }
+.room-plan li small.rp-hn { color: var(--danger); font-weight: 600; }
 .room-plan .rp-warn { color: var(--danger); font-weight: 600; }
 .subj .ca-label { grid-column: 1 / -1; color: var(--primary); font-size: 13px; font-weight: 700; }
 .ca-panel h3, .common-title { font-size: 17px; }

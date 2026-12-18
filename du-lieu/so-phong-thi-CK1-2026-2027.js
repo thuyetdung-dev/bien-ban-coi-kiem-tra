@@ -9,6 +9,8 @@
  * - khoi: phòng thi chung của cả khối (dùng cho các môn cả khối cùng làm: Toán, Ngữ văn, …)
  * - mon:  môn lựa chọn có phòng riêng (khối 12)
  * - ca:   các ca/lượt môn lựa chọn trong lịch thi (khóa: ngày-buổi-khối), gồm những môn nào ở bảng "mon"
+ * - phongHN: phòng được tô màu trong danh sách = phòng có học sinh hòa nhập (làm đề riêng), kèm số em.
+ *            Danh sách tô màu nhưng không ghi số em thì để null (biên bản ghi "có HSHN").
  */
 window.SO_PHONG_THI = {
   ky: 'Kiểm tra cuối học kỳ I, năm học 2026–2027',
@@ -19,27 +21,30 @@ window.SO_PHONG_THI = {
       phong: { '1-12': 24, '13-15': 23, '16-23': 24, '24-33': 23 },
       toHop: { XH: '1-15', TN: '16-33' },
       hoaNhap: { XH: 14, TN: 3 },
+      phongHN: { 15: 14, 33: 3 },
     },
     11: {
       phong: { '1-5': 25, '6-14': 24, '15-19': 25, '20-25': 24 },
       toHop: { XH: '1-14', TN: '15-25' },
       hoaNhap: { XH: 6, TN: 3 },
+      phongHN: { 14: 6, 25: 3 },
     },
     12: {
       phong: { '1-12': 24, '13-27': 23 },
+      phongHN: { 27: null },
     },
   },
 
   mon: {
     12: {
       'Vật lý': { phong: { '1-10': 23, '11-12': 22 } },
-      'Địa lý': { phong: { '13-14': 21, '15-16': 20 }, hoaNhap: 7 },
-      'Lịch sử': { phong: { '1-6': 24, '7-9': 23 }, hoaNhap: 11 },
-      'Tin học': { phong: { '10': 23, '11': 7 }, hoaNhap: 2 },
-      'Sinh học': { phong: { '11': 16, '12': 23 } },
-      'Tiếng Anh': { phong: { '1-2': 24, '3-18': 23 }, hoaNhap: 5 },
-      'Hóa học': { phong: { '1': 24, '2-7': 23 }, hoaNhap: 1 },
-      'GDKT&PL': { phong: { '8': 24, '9': 23 }, hoaNhap: 8 },
+      'Địa lý': { phong: { '13-14': 21, '15-16': 20 }, hoaNhap: 7, phongHN: { 16: 7 } },
+      'Lịch sử': { phong: { '1-6': 24, '7-9': 23 }, hoaNhap: 11, phongHN: { 9: 11 } },
+      'Tin học': { phong: { '10': 23, '11': 7 }, hoaNhap: 2, phongHN: { 11: 2 } },
+      'Sinh học': { phong: { '11': 16, '12': 23 }, phongHN: { 11: null } },
+      'Tiếng Anh': { phong: { '1-2': 24, '3-18': 23 }, hoaNhap: 5, phongHN: { 18: 5 } },
+      'Hóa học': { phong: { '1': 24, '2-7': 23 }, hoaNhap: 1, phongHN: { 7: 1 } },
+      'GDKT&PL': { phong: { '8': 24, '9': 23 }, hoaNhap: 8, phongHN: { 9: 8 } },
       'Môn trùng tổ hợp': {
         phong: { '6': 1, '7': 2 },
         ghiChu: [
