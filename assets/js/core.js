@@ -580,7 +580,7 @@ var BB = (function () {
       }
       // Người gác thay: tên người gác ở dòng trên, dòng dưới ghi (thay …) bằng chữ nghiêng nhỏ
       const hn = /^P\.\d+$/.test(x.task) && HN[x.task.slice(2)];
-      items.push([String(i + 1), x.orig ? `${x.name}\n(thay ${x.orig})` : x.name, x.to, x.task, hn ? hn.short : '']);
+      items.push([String(i + 1), x.orig ? `${x.name}\n(thay ${x.orig})` : x.name, x.to, x.task, hn ? hn.short : '', x.thuBai || '']);
     });
     const n = list.length;
     // Chiều cao tính theo "dòng": dòng thường = 1, dòng tiêu đề nhóm = 1, dòng có (thay …) = TW
@@ -620,8 +620,8 @@ var BB = (function () {
     const noteRowH = Math.round(rowH * TW);
     const HALF = 7700,
       GAP = 238;
-    const cols = [500, 2520, 880, 1480, 820, 520, 440, 540];
-    const heads = ['STT', 'Họ và tên giáo viên', 'Tổ', 'Nhiệm vụ', 'Thu bài\n(P…→P…)', 'Vắng', 'Trễ', 'Ghi\nchú'];
+    const cols = [500, 2400, 880, 1400, 1020, 520, 440, 540];
+    const heads = ['STT', 'Họ và tên giáo viên', 'Tổ', 'Nhiệm vụ', 'Kiểm đếm\nbài', 'Vắng', 'Trễ', 'Ghi\nchú'];
     // Ước lượng bề rộng chữ (đơn vị em, phông Times New Roman) để thu nhỏ chữ trong ô khi chữ dài, tránh xuống dòng
     const emOf = (s, bold) => {
       let e = 0;
@@ -705,8 +705,8 @@ var BB = (function () {
           new TableRow({
             cantSplit: true,
             height: { value: r[1].includes('\n') ? noteRowH : rowH, rule: HeightRule.EXACT },
-            children: [r[0], r[1], r[2], r[3], '', '', '', r[4] || ''].map((v, i) =>
-              cell(v, i, { fill: i === 3 && r[4] ? HN_FILL : fill, bold: i === 3 || i === 7, color: i === 3 ? NAVY : i === 7 ? HN_RED : undefined }),
+            children: [r[0], r[1], r[2], r[3], r[5] || '', '', '', r[4] || ''].map((v, i) =>
+              cell(v, i, { fill: i === 3 && r[4] ? HN_FILL : fill, bold: i === 3 || i === 4 || i === 7, color: i === 3 || i === 4 ? NAVY : i === 7 ? HN_RED : undefined }),
             ),
           }),
         );
