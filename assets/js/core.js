@@ -456,7 +456,8 @@ var BB = (function () {
       LEFT = AlignmentType.LEFT;
     const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
     const noB = { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none };
-    const thin = { style: BorderStyle.SINGLE, size: 4, color: '8EA9DB' };
+    // Đường kẻ bảng màu đen, dày 0,75 pt để in máy đen trắng vẫn rõ
+    const thin = { style: BorderStyle.SINGLE, size: 6, color: '000000' };
     const cb = { top: thin, bottom: thin, left: thin, right: thin };
     const bd = { style: BorderStyle.SINGLE, size: 12, color: NAVY };
     const t = (text, o = {}) =>
@@ -700,7 +701,7 @@ var BB = (function () {
           z = 0;
           continue;
         }
-        const fill = z++ % 2 ? 'F5F8FC' : undefined;
+        const fill = (z++, undefined);
         rows.push(
           new TableRow({
             cantSplit: true,
@@ -740,7 +741,7 @@ var BB = (function () {
 
     /* --- Sơ đồ chỗ ngồi --- */
     const DC = [2500, 1150, 2500, 1500, 2500, 1150, 2500];
-    const dot = { style: BorderStyle.DOTTED, size: 4, color: 'BFBFBF' };
+    const dot = { style: BorderStyle.DOTTED, size: 6, color: '595959' };
     const deskB = { style: BorderStyle.SINGLE, size: 12, color: NAVY };
     const dcell = (i, txt, o = {}) =>
       new TableCell({
@@ -770,9 +771,9 @@ var BB = (function () {
     const dRows = [
       R(620, [
         dcell(0, ''),
-        dcell(1, '⇩', { arrow: true, size: 48, color: '7F7F7F' }),
+        dcell(1, '⇩', { arrow: true, size: 48, color: '404040' }),
         dcell(2, 'BẢNG', { span: 3, fill: '404040', color: 'FFFFFF', size: 32 }),
-        dcell(5, '⇩', { arrow: true, size: 48, color: '7F7F7F' }),
+        dcell(5, '⇩', { arrow: true, size: 48, color: '404040' }),
         dcell(6, ''),
       ]),
       R(
@@ -965,7 +966,7 @@ var BB = (function () {
                   verticalAlign: VerticalAlign.CENTER,
                   shading: j === roomCol && HN[roomList[i].p]
                     ? { type: ShadingType.CLEAR, fill: HN_FILL, color: 'auto' }
-                    : i % 2 ? { type: ShadingType.CLEAR, fill: 'F5F8FC', color: 'auto' } : undefined,
+                    : undefined,
                   margins: { left: 80, right: 60 },
                   children: [
                     P(t(v, { size: kind === 3 && j === 4 && v.length > 22 ? 18 : 22, bold: j === roomCol, color: j === roomCol ? NAVY : undefined }), {
@@ -1112,7 +1113,7 @@ var BB = (function () {
                   width: { size: hc[j], type: WidthType.DXA },
                   borders: cb,
                   verticalAlign: VerticalAlign.CENTER,
-                  shading: i % 2 ? { type: ShadingType.CLEAR, fill: 'F5F8FC', color: 'auto' } : undefined,
+                  shading: undefined,
                   margins: { left: 90, right: 60 },
                   children: [P(t(v, { size: 23, bold: j === 1 }), { al: j === 1 || j === 3 ? LEFT : C })],
                 }),
