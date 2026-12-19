@@ -645,3 +645,5 @@ label.check input { width: 18px; height: 18px; min-height: 0; margin-top: 2px; f
 .sync-chip[data-kind="ok"] { background: #e6f5ec; }
 .sync-chip[data-kind="err"], #syncInfo[data-kind="err"] { color: var(--danger); }
 .sync-chip[data-kind="err"] { background: #fdecee; }
+.hs-sync-ok { color: #0a7a3d; }
+.hs-sync-err { color: #b42318; }

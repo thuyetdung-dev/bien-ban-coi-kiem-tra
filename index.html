@@ -127,10 +127,10 @@
         </div>
         <div class="filebox-btns">
           <button type="button" class="btn btn-ghost btn-sm" id="hsAgain">Chọn file khác</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="hsClear">Xóa khỏi máy này</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="hsClear">Xóa danh sách</button>
         </div>
       </div>
-      <p class="muted small hs-note">File học sinh hòa nhập chỉ lưu trên trình duyệt của máy đang dùng, không gửi lên mạng. Chọn file một lần, lần sau mở trang trên máy này là có sẵn; máy khác cần chọn file một lần.</p>
+      <p class="muted small hs-note">File học sinh hòa nhập được lưu lên mạng (Google Sheet của trường, Ban giám hiệu đã đồng ý). Chỉ cần một người chọn file một lần, mở trang trên máy nào cũng có sẵn.</p>
       <div id="hsMsg" aria-live="polite"></div>
     </div>
 
@@ -401,12 +401,12 @@ HL C – Lầu 3: P.32–P.35</textarea><p class="help" id="hallHelp">Mỗi dòn
       <li><b>Tự chọn người gác hành lang, văn phòng.</b> Ở bước 3 mở mục "Tự chọn người gác hành lang, văn phòng", bấm nút Hành lang hoặc Văn phòng cạnh tên giáo viên. Người còn lại trang tự xếp coi phòng.</li>
       <li><b>File sơ đồ chỗ ngồi có sẵn.</b> Nếu muốn dùng sơ đồ riêng, bấm "Dùng file sơ đồ có sẵn". File Excel: vẽ sơ đồ ở trang tính đầu tiên, mỗi ô là một chỗ ngồi ghi số báo danh, ô trống là lối đi, ô ghi chữ BẢNG là bảng. File Word (.docx): vẽ sơ đồ bằng một bảng, mỗi ô là một chỗ ngồi. Tối đa 30 hàng, 16 cột. Biên bản sẽ in đúng sơ đồ trong file thay cho sơ đồ trang tự đánh số.</li>
       <li><b>Buổi có nhiều môn.</b> Ở bước 4, ô "Giám thị môn sau coi phòng khác môn trước" được bật sẵn. Môn đầu coi theo cột Nhiệm vụ; mỗi môn sau, mọi giám thị coi phòng dời đi cùng một số phòng theo vòng tròn (ví dụ 32 phòng, 2 môn: người coi P.1 môn Toán sang P.17 môn Hóa, người coi P.17 sang P.1), nên không ai coi lại phòng cũ. Dưới ô Nhiệm vụ có ghi sẵn phòng của các môn sau. Người gác thay coi theo phòng của người mình gác thay; hành lang, văn phòng và trực đề giữ nguyên. Bỏ dấu tích nếu muốn giữ cùng phòng.</li>
-      <li><b>Danh sách học sinh hòa nhập.</b> Chọn file một lần, trang lưu trên trình duyệt của máy đó (không gửi lên mạng), lần sau mở trang là có sẵn. Mỗi máy (ví dụ laptop ở trường, máy ở nhà) chọn file một lần. Bấm "Xóa khỏi máy này" khi dùng máy chung hoặc không cần nữa.</li>
+      <li><b>Danh sách học sinh hòa nhập.</b> Chọn file một lần, trang tự lưu lên mạng (Google Sheet của trường), máy nào mở trang cũng có sẵn. Bấm "Xóa" khi không cần nữa (xóa luôn bản trên mạng).</li>
         <li><b>Học sinh vắng thi.</b> Gõ số báo danh học sinh vắng vào ô "SBD vắng" dưới phòng đó trong bảng sĩ số (bước 3). Bước 5 chỉ hiện lại danh sách vắng của từng môn để xem trước khi tải file; nút "Nhập hoặc sửa ở bảng sĩ số" đưa về chỗ nhập. Số báo danh in vào cột "SBD học sinh vắng" của Bảng 3 đúng dòng phòng đó; nếu đã nhập sĩ số ở mục "Thông tin in trên biên bản" thì cột Hiện diện tự trừ số vắng. Bấm dấu × cạnh số báo danh để xóa. Mỗi môn nhập riêng, trang nhớ theo từng buổi.</li>
       <li><b>Xem toàn màn hình.</b> Bấm nút có bốn góc vuông ở góc trên bên phải (cạnh nút sáng / tối) để trang chiếm cả màn hình, dễ nhìn bảng phân công hơn. Bấm lại nút đó hoặc phím Esc để thoát. Trên iPhone, trình duyệt không hỗ trợ nên nút này không hiện.</li>
       <li><b>Tải file Word</b> cho từng môn, hoặc tải tất cả trong một file .zip.</li>
     </ol>
-    <p class="muted small">Trang nhớ tên trường, vị trí hành lang, số phòng và môn thi của từng buổi trên trình duyệt này để lần sau đỡ nhập lại. Danh sách học sinh hòa nhập cũng chỉ lưu trên máy này. <button type="button" class="linklike" id="resetBtn">Xóa các thông tin đã nhớ</button></p>
+    <p class="muted small">Trang nhớ tên trường, vị trí hành lang, số phòng và môn thi của từng buổi trên trình duyệt này để lần sau đỡ nhập lại. Dữ liệu từng buổi và danh sách học sinh hòa nhập còn được lưu lên mạng. <button type="button" class="linklike" id="resetBtn">Xóa các thông tin đã nhớ</button></p>
   </section>
 </main>
 
