@@ -1130,8 +1130,13 @@
       const removed = ctx.kiemDemBo.length
         ? `<p class="kd-bo">Đã bỏ: ${ctx.kiemDemBo.map(t => `<button type="button" class="kd-add" data-kd-add="${id}|${esc(keyOf(t.name))}" title="Thêm lại vào kiểm đếm">+ ${esc(t.name)}</button>`).join(' ')}</p>` : '';
       const thieu = ctx.kiemDemThieu.length ? `<p class="kd-warn">Chưa có người kiểm đếm: ${esc(ranges(ctx.kiemDemThieu))}</p>` : '';
-      const reset = kd.bo.length || Object.keys(kd.tay).length ? `<button type="button" class="btn btn-ghost btn-sm" data-kd-reset="${id}">Chia lại tự động</button>` : '';
-      return `<div class="thu-subj"><b>${esc(slotName(s).trim().toUpperCase())}</b> <small>${nRoom} phòng · ${rows.length} người kiểm đếm</small><ul>${body}</ul>${thieu}${removed}${reset}</div>`;
+      const reset = kd.bo.length || Object.keys(kd.tay).length || kd.them.length ? `<button type="button" class="btn btn-ghost btn-sm" data-kd-reset="${id}">Chia lại tự động</button>` : '';
+      const counting = new Set(rows.map(t => keyOf(t.name)));
+      const addable = BB.ordered(ctx.list).filter(t => !counting.has(keyOf(t.name)) && !/^ĐH/.test(t.task));
+      const addRow = nRoom ? `<div class="kd-more"><input list="kdPeople_${id}" data-kd-new="${id}" placeholder="Gõ tên giáo viên thu bài thêm" aria-label="Thêm giáo viên kiểm đếm bài môn ${esc(slotName(s).trim())}">
+        <datalist id="kdPeople_${id}">${addable.map(t => `<option value="${esc(t.name)}">${esc(t.task)}</option>`).join('')}</datalist>
+        <button type="button" class="btn btn-primary btn-sm" data-kd-new-btn="${id}">+ Thêm người thu bài</button></div>` : '';
+      return `<div class="thu-subj"><b>${esc(slotName(s).trim().toUpperCase())}</b> <small>${nRoom} phòng · ${rows.length} người kiểm đếm</small><ul>${body}</ul>${thieu}${removed}${addRow}${reset}</div>`;
     }).join('');
     $('thuBaiCount').textContent = people ? `(${people} người kiểm đếm)` : '';
   }
@@ -1158,15 +1163,44 @@
       e.preventDefault();
       e.target.blur();
     }
+    if (e.key === 'Enter' && e.target.closest('input[data-kd-new]')) {
+      e.preventDefault();
+      addKdPerson(e.target.dataset.kdNew);
+    }
   });
+  // Bổ sung giáo viên thu bài / kiểm đếm: chọn bất kỳ ai trong buổi (gõ không dấu cũng được)
+  function addKdPerson(id) {
+    const s = kdSubject(id);
+    const inp = $('thuBaiList').querySelector(`input[data-kd-new="${CSS.escape(id)}"]`);
+    if (!s || !inp) return;
+    const ctx = exportContext(buildCtx(), s, commonSubjects(), hvIsOn());
+    const people = ctx.list.filter(t => !/^ĐH/.test(t.task));
+    const r = findName(inp.value, people);
+    if (!r.hit) {
+      toast(r.many ? `Có ${r.many.length} người khớp: ${r.many.slice(0, 5).map(t => t.name).join(', ')}. Gõ thêm chữ cho rõ.` : 'Không thấy giáo viên này trong buổi. Chọn tên trong danh sách gợi ý.', 'err');
+      inp.focus();
+      return;
+    }
+    const k = keyOf(r.hit.name);
+    const kd = kdOf(s);
+    kd.bo = kd.bo.filter(n => n !== k);
+    if (!kd.them.includes(k)) kd.them.push(k);
+    saveKiemDem();
+    toast(`Đã thêm ${r.hit.name} vào kiểm đếm bài; các phòng được chia lại.`);
+    const again = $('thuBaiList').querySelector(`input[data-kd-new="${CSS.escape(id)}"]`);
+    if (again) again.focus();
+  }
   $('thuBaiList').addEventListener('click', e => {
     const del = e.target.closest('[data-kd-del]'),
       add = e.target.closest('[data-kd-add]'),
       reset = e.target.closest('[data-kd-reset]');
+    const addNew = e.target.closest('[data-kd-new-btn]');
+    if (addNew) return addKdPerson(addNew.dataset.kdNewBtn);
     if (del) {
       const [id, name] = del.dataset.kdDel.split('|');
       const kd = kdOf(kdSubject(id));
-      if (!kd.bo.includes(name)) kd.bo.push(name);
+      if (kd.them.includes(name)) kd.them = kd.them.filter(n => n !== name);
+      else if (!kd.bo.includes(name)) kd.bo.push(name);
       delete kd.tay[name];
       saveKiemDem();
       toast('Đã bỏ khỏi kiểm đếm; phòng được chia lại cho người khác.');
@@ -2228,7 +2262,9 @@
   const kdOf = subject => {
     const all = (state.kiemDem ||= {});
     const k = BB.subjectId(subject);
-    return (all[k] ||= { bo: [], tay: {} });
+    const kd = (all[k] ||= { bo: [], tay: {} });
+    kd.them ||= [];
+    return kd;
   };
   function parseRooms(text) {
     const out = [];
@@ -2246,8 +2282,10 @@
   };
   function withThuBai(ctx, vpNames, subject) {
     const rooms = [...new Set(ctx.list.filter(t => /^P\.\d+$/.test(t.task)).map(t => +t.task.slice(2)))].sort((a, b) => a - b);
-    const vp = BB.ordered(ctx.list).filter(t => t.task === 'Văn phòng' && vpNames.has(keyOf(t.name)));
-    const kd = subject ? kdOf(subject) : { bo: [], tay: {} };
+    const kd = subject ? kdOf(subject) : { bo: [], tay: {}, them: [] };
+    // Người làm văn phòng, cộng thêm người thầy cô bổ sung (giám thị hành lang, coi phòng xong… đều được)
+    const them = new Set(kd.them || []);
+    const vp = BB.ordered(ctx.list).filter(t => (t.task === 'Văn phòng' && vpNames.has(keyOf(t.name))) || them.has(keyOf(t.name)));
     const bo = new Set(kd.bo);
     const share = new Map();
     const taken = new Set();
