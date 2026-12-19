@@ -857,7 +857,8 @@
     const grid = $('caGrid');
     grid.style.setProperty('--ca-count', subjects.length);
     const teachers = caTeachers();
-    const options = teachers.map(t => `<option value="${esc(keyOf(t.orig || t.name))}">${esc(t.name)}${t.orig ? ' · thay ' + esc(t.orig) : ''}</option>`).join('');
+    // Ô gõ tên có gợi ý (gõ không dấu, gõ một phần tên đều được); Enter để sang phòng kế tiếp
+    const options = `<option value="Không thi ca này"></option>` + teachers.map(t => `<option value="${esc(t.name)}">${t.orig ? 'thay ' + esc(t.orig) + ' · ' : ''}${esc(t.task || '')}</option>`).join('');
     const heading = `<div class="ca-row ca-head"><b>Phòng</b>${subjects.map(s =>
       `<span><b>${esc(s.label)} · ${esc(s.time)}</b><small>${esc(s.name)}</small></span>`).join('')}</div>`;
     grid.innerHTML = heading + Array.from({ length: nRooms() }, (_, i) => {
@@ -866,22 +867,36 @@
         const cell = caCell(s, room);
         const label = esc(s.label + ' phòng ' + room);
         return `<div class="ca-cell"><span class="ca-col-label">${esc(s.label)}</span>
-          <select data-ca="${s.ca}" data-room="${room}" aria-label="Giám thị ${label}">
-            <option value="">Chọn giám thị</option><option value="${inactiveRoom}">Không thi ca này</option>${options}
-          </select>
+          <input class="ca-pick" data-ca="${s.ca}" data-room="${room}" list="caPeople" autocomplete="off" placeholder="Gõ tên giám thị" aria-label="Giám thị ${label}">
           <input data-ca-size="${s.ca}" data-room="${room}" aria-label="Sĩ số ${label}" inputmode="numeric"
             maxlength="3" placeholder="Sĩ số" value="${esc(cell.size || '')}"${cell.teacher === inactiveRoom ? ' disabled' : ''}>
         </div>`;
       }).join('')}</div>`;
-    }).join('');
-    grid.querySelectorAll('select[data-ca]').forEach(select => {
-      const saved = state.caPlan[select.dataset.ca]?.[select.dataset.room]?.teacher || '';
-      select.value = saved;
-      if (select.selectedIndex < 0) select.value = '';
+    }).join('') + `<datalist id="caPeople">${options}</datalist>`;
+    grid.querySelectorAll('input[data-ca]').forEach(inp => {
+      const saved = state.caPlan[inp.dataset.ca]?.[inp.dataset.room]?.teacher || '';
+      inp.value = caDisplay(saved, teachers);
+      inp.classList.toggle('off', saved === inactiveRoom);
     });
     refreshCaStatus();
   }
 
+  function caDisplay(key, teachers = caTeachers()) {
+    if (!key) return '';
+    if (key === inactiveRoom) return 'Không thi ca này';
+    const t = teachers.find(x => keyOf(x.orig || x.name) === key);
+    return t ? t.name : '';
+  }
+  // Từ chữ gõ vào ô ra mã giám thị: '' (trống), inactiveRoom, khóa tên; null nếu chưa rõ (kèm lý do)
+  function caResolve(text) {
+    const v = String(text || '').trim();
+    if (!v) return { key: '' };
+    if (/^không thi|^khong thi|^kt$/i.test(v.normalize('NFC'))) return { key: inactiveRoom };
+    const teachers = caTeachers();
+    const r = findName(v, teachers);
+    if (r.hit) return { key: keyOf(r.hit.orig || r.hit.name), name: r.hit.name };
+    return { key: null, why: r.many ? `Có ${r.many.length} người khớp: ${r.many.slice(0, 5).map(t => t.name).join(', ')}. Gõ thêm chữ cho rõ.` : `Không có “${v}” trong danh sách giám thị coi phòng của buổi (người gác hành lang, trực đề không có trong danh sách này).` };
+  }
   function caProblems(subject, checked = inspectCa(subject)) {
     const problems = [];
     if (!checked.active) problems.push('chưa có phòng thi hoạt động');
@@ -895,12 +910,12 @@
 
   function refreshCaStatus() {
     const subjects = caSubjects();
-    $('caGrid').querySelectorAll('select[aria-invalid]').forEach(select => select.removeAttribute('aria-invalid'));
+    $('caGrid').querySelectorAll('input[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'));
     const summaries = subjects.map(subject => {
       const status = inspectCa(subject);
       const issues = caProblems(subject, status);
       status.invalid.forEach(room => {
-        $('caGrid').querySelector(`select[data-ca="${subject.ca}"][data-room="${room}"]`)?.setAttribute('aria-invalid', 'true');
+        $('caGrid').querySelector(`input[data-ca="${subject.ca}"][data-room="${room}"]`)?.setAttribute('aria-invalid', 'true');
       });
       return `<li><b>${esc(subject.label)} · ${status.rooms.size}/${status.active} phòng đã có giám thị</b>${issues.length ? ' — ' + esc(issues.join('; ')) : ''}</li>`;
     });
@@ -918,6 +933,20 @@
     ).join('') || '<p class="help">Danh sách hiện sau khi thư ký nhập kết quả bốc thăm.</p>';
   }
 
+  // Enter trong ô giám thị: nhận tên rồi sang phòng kế tiếp còn trống của cùng ca
+  $('caGrid').addEventListener('keydown', e => {
+    const inp = e.target.closest('input[data-ca]');
+    if (!inp || e.key !== 'Enter') return;
+    e.preventDefault();
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+    const cells = [...$('caGrid').querySelectorAll(`input[data-ca="${CSS.escape(inp.dataset.ca)}"]`)];
+    const next = cells.slice(cells.indexOf(inp) + 1).find(x => !x.value);
+    if (next) next.focus();
+  });
+  $('caGrid').addEventListener('focusin', e => {
+    const inp = e.target.closest('input[data-ca]');
+    if (inp) inp.select();
+  });
   $('caGrid').addEventListener('change', e => {
     const input = e.target;
     const ca = input.dataset.ca || input.dataset.caSize;
@@ -926,15 +955,24 @@
     const plan = state.caPlan[ca] ||= {};
     const cell = plan[room] ||= {};
     if (input.dataset.ca) {
-      const duplicate = Object.keys(plan).find(p => p !== room && +p <= nRooms() && plan[p].teacher === input.value);
-      if (input.value && input.value !== inactiveRoom && duplicate) {
-        toast(`Giám thị đã có P.${duplicate} trong cùng ca. Bỏ phân công ở phòng đó trước khi chuyển phòng.`, 'err');
-        input.value = cell.teacher || '';
+      const r = caResolve(input.value);
+      if (r.key === null) {
+        toast(r.why, 'err');
+        input.value = caDisplay(cell.teacher || '');
+        input.focus();
         return;
       }
-      cell.teacher = input.value;
+      const duplicate = Object.keys(plan).find(p => p !== room && +p <= nRooms() && plan[p].teacher === r.key);
+      if (r.key && r.key !== inactiveRoom && duplicate) {
+        toast(`${r.name} đã có ở P.${duplicate} trong cùng ca. Xóa tên ở phòng đó trước khi chuyển phòng.`, 'err');
+        input.value = caDisplay(cell.teacher || '');
+        return;
+      }
+      cell.teacher = r.key;
+      input.value = caDisplay(r.key);
+      input.classList.toggle('off', r.key === inactiveRoom);
       input.removeAttribute('aria-invalid');
-      $('caGrid').querySelector(`input[data-ca-size="${ca}"][data-room="${room}"]`).disabled = input.value === inactiveRoom;
+      $('caGrid').querySelector(`input[data-ca-size="${ca}"][data-room="${room}"]`).disabled = r.key === inactiveRoom;
     } else {
       cell.size = input.value.replace(/\D/g, '').slice(0, 3);
       input.value = cell.size;
@@ -2351,7 +2389,7 @@
       goToStep(4);
       const status = inspectCa(subject);
       const room = status.invalid[0] || status.missing[0];
-      if (room) $('caGrid').querySelector(`select[data-ca="${subject.ca}"][data-room="${room}"]`)?.focus({ preventScroll: true });
+      if (room) $('caGrid').querySelector(`input[data-ca="${subject.ca}"][data-room="${room}"]`)?.focus({ preventScroll: true });
       toast(`${subject.label}: ${problems[0]}. Kiểm tra bảng bốc thăm trước khi xuất.`, 'err');
       return false;
     }
