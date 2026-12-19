@@ -36,6 +36,13 @@ window.SO_PHONG_THI = {
   },
 
   mon: {
+    // Khối 10, 11: Toán, Văn, Anh… thi đủ các phòng của khối; Hóa học chỉ thi các phòng tổ hợp TN
+    10: {
+      'Hóa học': { phong: { '16-23': 24, '24-33': 23 }, hoaNhap: 3, phongHN: { 33: 3 } },
+    },
+    11: {
+      'Hóa học': { phong: { '15-19': 25, '20-25': 24 }, hoaNhap: 3, phongHN: { 25: 3 } },
+    },
     12: {
       'Vật lý': { phong: { '1-10': 23, '11-12': 22 } },
       'Địa lý': { phong: { '13-14': 21, '15-16': 20 }, hoaNhap: 7, phongHN: { 16: 7 } },
@@ -56,6 +63,9 @@ window.SO_PHONG_THI = {
   },
 
   ca: {
+    // Hóa học khối 11, 10: bốc thăm giám thị cho các phòng tổ hợp TN
+    '19/12/2026-Sáng-11': { hoa: { mon: ['Hóa học'] } },
+    '19/12/2026-Chiều-10': { hoa: { mon: ['Hóa học'] } },
     '21/12/2026-Sáng-12': {
       1: {
         mon: ['Vật lý', 'Địa lý'],
