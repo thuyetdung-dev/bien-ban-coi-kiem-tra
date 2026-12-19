@@ -631,3 +631,10 @@ label.check input { width: 18px; height: 18px; min-height: 0; margin-top: 2px; f
 
 .thu-subj .kd-more { display: flex; gap: 8px; margin: 10px 0 6px; flex-wrap: wrap; }
 .thu-subj .kd-more input { flex: 1 1 180px; min-height: 36px; padding: 4px 10px; }
+
+/* Ô gõ tên giám thị trong bảng bốc thăm */
+.ca-pick { width: 100%; min-height: 40px; padding: 6px 10px; }
+.ca-pick.off { color: var(--muted); background: var(--surface-2, #f3f5f9); font-style: italic; }
+.ca-pick[aria-invalid="true"] { border-color: var(--danger); }
+.ca-row input.ca-pick { width: auto; flex: 1 1 auto; min-width: 0; min-height: 42px; }
+@media (max-width: 760px) { .ca-cell input.ca-pick { grid-column: 1; } }
