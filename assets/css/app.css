@@ -638,3 +638,10 @@ label.check input { width: 18px; height: 18px; min-height: 0; margin-top: 2px; f
 .ca-pick[aria-invalid="true"] { border-color: var(--danger); }
 .ca-row input.ca-pick { width: auto; flex: 1 1 auto; min-width: 0; min-height: 42px; }
 @media (max-width: 760px) { .ca-cell input.ca-pick { grid-column: 1; } }
+
+/* Trạng thái lưu dữ liệu */
+.sync-chip { margin: 10px 4px 0; padding: 8px 10px; border-radius: 10px; font-size: 13px; line-height: 1.4; background: var(--primary-soft); color: var(--ink-2); }
+.sync-chip[data-kind="ok"], #syncInfo[data-kind="ok"] { color: #0a7a3d; }
+.sync-chip[data-kind="ok"] { background: #e6f5ec; }
+.sync-chip[data-kind="err"], #syncInfo[data-kind="err"] { color: var(--danger); }
+.sync-chip[data-kind="err"] { background: #fdecee; }

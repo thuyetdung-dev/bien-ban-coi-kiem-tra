@@ -59,6 +59,7 @@
       <li><button type="button" data-step="5" disabled><span aria-hidden="true">5</span>Xuất Word</button></li>
     </ol>
     <p id="sessionSummary" class="session-summary" hidden></p>
+    <p id="syncStatus" class="sync-chip" hidden aria-live="polite"></p>
   </nav>
 
   <div class="workflow-content">
@@ -131,6 +132,23 @@
       </div>
       <p class="muted small hs-note">File học sinh hòa nhập chỉ lưu trên trình duyệt của máy đang dùng, không gửi lên mạng. Chọn file một lần, lần sau mở trang trên máy này là có sẵn; máy khác cần chọn file một lần.</p>
       <div id="hsMsg" aria-live="polite"></div>
+    </div>
+
+    <div class="sub-card" id="backupCard">
+      <div class="sub-card-head">
+        <h3>Lưu trữ dữ liệu</h3>
+        <p class="sub" id="syncInfo"></p>
+      </div>
+      <div class="hs-row">
+        <button type="button" class="btn btn-ghost" id="backupSave">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Lưu toàn bộ dữ liệu ra file
+        </button>
+        <label class="btn btn-ghost" for="backupFile">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V9m0 0-4 4m4-4 4 4M5 5h14"/></svg>Mở file đã lưu
+        </label>
+        <input type="file" id="backupFile" class="visually-hidden" accept=".json,application/json">
+      </div>
+      <p class="muted small">File dự phòng chứa mọi buổi đã nhập trên máy này (người gác thay, thư ký, bốc thăm, đổi phòng, kiểm đếm…). Mở file trên máy khác là có lại đủ dữ liệu.</p>
     </div>
   </section>
 
@@ -418,6 +436,7 @@ HL C – Lầu 3: P.32–P.35</textarea><p class="help" id="hallHelp">Mỗi dòn
 <script src="assets/vendor/docx.iife.js" defer></script>
 <script src="assets/vendor/jszip.min.js" defer></script>
 <script src="du-lieu/so-phong-thi-CK1-2026-2027.js" defer></script>
+<script src="du-lieu/dong-bo.js" defer></script>
 <script src="assets/js/core.js" defer></script>
 <script src="assets/js/app.js" defer></script>
 </body>

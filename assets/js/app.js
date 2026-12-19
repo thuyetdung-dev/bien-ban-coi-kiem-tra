@@ -19,6 +19,7 @@
   const ICON_OK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 
   /* ---------- Lưu cài đặt trên trình duyệt (giữ khóa cũ "bbct_" để không mất dữ liệu đã nhớ) ---------- */
+  const storeHooks = [];
   const store = {
     get(k, d) {
       try {
@@ -31,6 +32,7 @@
     set(k, v) {
       try {
         localStorage.setItem('bbct_' + k, JSON.stringify(v));
+        storeHooks.forEach(f => f(k));
         return true;
       } catch (e) {
         return false;
@@ -39,6 +41,7 @@
     del(k) {
       try {
         localStorage.removeItem('bbct_' + k);
+        storeHooks.forEach(f => f(k));
       } catch (e) {}
     },
     clear() {
@@ -397,6 +400,7 @@
     if (!state.ses) return;
     $('sessionSummary').textContent = state.ses.label.trim().replace(/^–\s*/, '');
     $('sessionSummary').hidden = false;
+    queuePull(state.ses);
     $('rosterMsg').replaceChildren();
     $('dlMsg').replaceChildren();
     document.querySelectorAll('#sesList .ses').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.id === id)));
@@ -1684,6 +1688,163 @@
     const n = Object.keys(pkg.d.thay || {}).length;
     toast(`Đã nhận dữ liệu buổi ${sesName(ses)} từ link${n ? `, có ${n} người gác thay` : ''}.`);
   }
+
+  /* ---------- Lưu dữ liệu lên Google Sheet (đồng bộ giữa các máy) + lưu ra file dự phòng ----------
+     Mỗi buổi là 1 dòng trên Google Sheet (cùng gói dữ liệu với link mang sang máy khác).
+     Mở buổi: lấy bản trên mạng nếu mới hơn bản trên máy. Sửa gì: 1,5 giây sau tự lưu lên mạng. */
+  const SYNC = window.DONG_BO && window.DONG_BO.url ? window.DONG_BO : null;
+  const sync = { timer: null, retry: null, busy: false, again: false, applying: false, skipPull: false };
+  const hhmm = ms => new Date(ms).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  function sharePayload(ses) {
+    const d = {};
+    for (const [k, key] of Object.entries(shareKeys(ses))) {
+      const v = store.get(key, null);
+      if (!isEmptyVal(v)) d[k] = v;
+    }
+    return d;
+  }
+  function setSync(text, kind) {
+    const el = $('syncStatus');
+    el.hidden = !text;
+    el.textContent = text;
+    el.dataset.kind = kind || '';
+    $('syncInfo').textContent = SYNC
+      ? (text || 'Dữ liệu từng buổi tự lưu lên Google Sheet của trường; mở trang ở máy khác vẫn thấy.')
+      : 'Dữ liệu đang lưu trên trình duyệt của máy này. Nên bấm "Lưu toàn bộ dữ liệu ra file" để dự phòng.';
+    $('syncInfo').dataset.kind = kind || '';
+  }
+  async function syncCall(params, body) {
+    const url = SYNC.url + (body ? '' : '?' + new URLSearchParams({ ...params, ma: SYNC.ma }).toString());
+    const res = await fetch(url, body ? { method: 'POST', body: JSON.stringify({ ...body, ma: SYNC.ma }) } : {});
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.err || 'loi');
+    return j;
+  }
+  storeHooks.push(k => {
+    if (!SYNC || sync.applying || sync.picking || !state.ses) return;
+    if (!Object.values(shareKeys(state.ses)).includes(k)) return;
+    try {
+      localStorage.setItem('bbct_syncLocal_' + sessionKey(state.ses), String(Date.now()));
+    } catch (e) {}
+    clearTimeout(sync.timer);
+    sync.timer = setTimeout(pushNow, 1500);
+    setSync('Đang lưu lên mạng…', 'wait');
+  });
+  async function pushNow() {
+    const ses = state.ses;
+    if (!SYNC || !ses) return;
+    if (sync.busy) {
+      sync.again = true;
+      return;
+    }
+    sync.busy = true;
+    clearTimeout(sync.retry);
+    const sk = sessionKey(ses);
+    try {
+      const by = [$('hdInp')?.value, $('tkInp')?.value].filter(Boolean).join(' / ');
+      const j = await syncCall(null, { action: 'set', key: sk, by, data: { v: 1, b: sk, d: sharePayload(ses) } });
+      store.set('syncAt_' + sk, j.at);
+      try {
+        localStorage.setItem('bbct_syncLocal_' + sk, '0');
+      } catch (e) {}
+      if (state.ses === ses) setSync(`Đã lưu lên mạng lúc ${hhmm(j.at)}`, 'ok');
+    } catch (e) {
+      if (state.ses === ses) setSync('Chưa lưu lên mạng được (kiểm tra kết nối). Dữ liệu vẫn giữ trên máy này, trang sẽ tự thử lại.', 'err');
+      sync.retry = setTimeout(pushNow, 30000);
+    } finally {
+      sync.busy = false;
+      if (sync.again) {
+        sync.again = false;
+        pushNow();
+      }
+    }
+  }
+  function queuePull(ses) {
+    if (!SYNC) return setSync('', '');
+    if (sync.skipPull) {
+      sync.skipPull = false;
+      return;
+    }
+    setSync('Đang kiểm tra dữ liệu đã lưu trên mạng…', 'wait');
+    // Lúc mở buổi trang tự ghi vài giá trị mặc định: không tính là "đã sửa" để không đè bản trên mạng
+    sync.picking = true;
+    setTimeout(() => {
+      sync.picking = false;
+      pullFor(ses);
+    }, 0);
+  }
+  async function pullFor(ses) {
+    const sk = sessionKey(ses);
+    let j;
+    try {
+      j = await syncCall({ action: 'get', key: sk });
+    } catch (e) {
+      if (state.ses === ses) setSync('Chưa kết nối được nơi lưu trên mạng. Trang vẫn dùng dữ liệu trên máy này.', 'err');
+      return;
+    }
+    if (state.ses !== ses) return;
+    const syncedAt = +store.get('syncAt_' + sk, 0) || 0;
+    const localAt = +(localStorage.getItem('bbct_syncLocal_' + sk) || 0);
+    const hasLocal = Object.keys(sharePayload(ses)).length > 0;
+    if (j.found && j.at > syncedAt && !(localAt > j.at)) {
+      // bản trên mạng mới hơn: lấy về máy này rồi mở lại buổi
+      sync.applying = true;
+      for (const [k, key] of Object.entries(shareKeys(ses))) {
+        if (j.data?.d && k in j.data.d) store.set(key, j.data.d[k]);
+        else store.del(key);
+      }
+      store.set('syncAt_' + sk, j.at);
+      sync.skipPull = true;
+      state.ses = null;
+      pick(ses.id);
+      sync.applying = false;
+      setSync(`Đã lấy dữ liệu lưu trên mạng${j.by ? ' (' + j.by + ')' : ''} lúc ${hhmm(j.at)}`, 'ok');
+      toast(`Đã lấy dữ liệu buổi này đã lưu trên mạng lúc ${hhmm(j.at)}.`);
+    } else if ((!j.found && hasLocal) || localAt > (j.at || 0)) {
+      pushNow();
+    } else {
+      setSync(j.found ? `Đã lưu lên mạng lúc ${hhmm(j.at)}` : 'Buổi này chưa có dữ liệu trên mạng; sửa gì trang sẽ tự lưu.', 'ok');
+    }
+  }
+  window.addEventListener('online', () => {
+    if (SYNC && state.ses && +(localStorage.getItem('bbct_syncLocal_' + sessionKey(state.ses)) || 0) > 0) pushNow();
+  });
+
+  // Lưu toàn bộ dữ liệu ra file / mở lại từ file (dự phòng, không cần mạng)
+  $('backupSave').addEventListener('click', () => {
+    const all = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('bbct_')) all[k] = localStorage.getItem(k);
+    }
+    const blob = new Blob([JSON.stringify({ app: 'bien-ban-coi-kiem-tra', saved: new Date().toISOString(), data: all })], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    const d = new Date();
+    a.download = `Du_lieu_bien_ban_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast(`Đã lưu ${Object.keys(all).length} mục dữ liệu ra file. Gửi file này qua Zalo hoặc lưu vào Drive để dự phòng.`);
+  });
+  $('backupFile').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const pkg = JSON.parse(await f.text());
+      if (!pkg || pkg.app !== 'bien-ban-coi-kiem-tra' || typeof pkg.data !== 'object') throw new Error('bad');
+      const n = Object.keys(pkg.data).length;
+      if (!confirm(`Mở file dữ liệu lưu lúc ${new Date(pkg.saved).toLocaleString('vi-VN')} (${n} mục)? Dữ liệu cùng tên trên máy này sẽ được thay bằng dữ liệu trong file.`)) return;
+      for (const [k, v] of Object.entries(pkg.data)) if (k.startsWith('bbct_')) localStorage.setItem(k, v);
+      toast('Đã mở dữ liệu từ file. Trang đang tải lại…');
+      setTimeout(() => location.reload(), 900);
+    } catch (err) {
+      toast('File này không phải file dữ liệu của trang Biên bản coi kiểm tra.', 'err');
+    }
+  });
+  setSync('', '');
 
   /* ---------- Ô số, cài đặt ---------- */
   function restoreSettings() {
