@@ -280,11 +280,13 @@
   let hsRequest = 0;
   $('hsClear').addEventListener('click', () => {
     hsRequest++;
+    if (SYNC && !confirm('Xóa danh sách học sinh hòa nhập khỏi trang? Danh sách trên mạng cũng bị xóa, các máy khác sẽ không còn thấy.')) return;
     state.hshn = null;
     store.del('hshn');
     $('hsMsg').innerHTML = '';
     showHsBox(null);
-    toast('Đã xóa file học sinh hòa nhập khỏi máy này.');
+    hsMarkLocal();
+    toast(SYNC ? 'Đã xóa danh sách học sinh hòa nhập (trên máy này và trên mạng).' : 'Đã xóa file học sinh hòa nhập khỏi máy này.');
     $('hsFile').focus();
     if (state.list) renderOut();
     if (state.ses) renderRoomPlan();
@@ -302,13 +304,14 @@
       const bytes = await readFile(f);
       if (request !== hsRequest) return;
       state.hshn = BB.parseHSHN(bytes);
-      // Nhớ trên trình duyệt của máy này (không gửi đi đâu) để lần sau mở trang là có sẵn
+      // Nhớ trên trình duyệt và lưu lên mạng (Google Sheet của trường) để máy nào mở trang cũng có sẵn
       const at = new Date().toISOString();
       const saved = store.set('hshn', { name: f.name, at, list: state.hshn });
+      hsMarkLocal();
       msg.innerHTML = saved ? '' : alertHtml('warn', 'Đã đọc danh sách, nhưng trình duyệt chưa lưu được.', '<p>Danh sách mới dùng được trong lần mở trang này.</p>');
       showHsBox(f);
       hsStatsText(saved ? at : null);
-      if (saved) toast('Đã lưu file học sinh hòa nhập trên máy này.');
+      if (saved) toast(SYNC ? 'Đã đọc file học sinh hòa nhập, đang lưu lên mạng…' : 'Đã lưu file học sinh hòa nhập trên máy này.');
     } catch (err) {
       if (request !== hsRequest) return;
       msg.innerHTML = errorHtml(err, 'Không đọc được danh sách học sinh hòa nhập.');
@@ -328,12 +331,16 @@
       .map(k => `khối ${esc(k)}: ${by[k]} em`)
       .join(' · ');
     const d = at ? new Date(at) : null;
-    const when = d && !isNaN(d) ? ` · lưu trên máy này ngày ${BB.fmtShort(d)}` : '';
-    $('hsStats').innerHTML = `${state.hshn.length} học sinh hòa nhập` + (parts ? ` · ${parts}` : '') + when;
+    const when = d && !isNaN(d) ? ` · nạp ngày ${BB.fmtShort(d)}` : '';
+    $('hsStats').innerHTML = `${state.hshn.length} học sinh hòa nhập` + (parts ? ` · ${parts}` : '') + when + '<span id="hsSync"></span>';
   }
   function restoreHs() {
     const s = store.get('hshn', null);
-    if (!s || !Array.isArray(s.list) || !s.list.length) return;
+    if (!s || !Array.isArray(s.list) || !s.list.length) {
+      state.hshn = null;
+      showHsBox(null);
+      return;
+    }
     state.hshn = s.list.filter(x => x && x.name && x.lop).map(x => ({ name: String(x.name), lop: String(x.lop), gv: x.gv && typeof x.gv === 'object' ? x.gv : {} }));
     if (!state.hshn.length) {
       state.hshn = null;
@@ -1808,7 +1815,110 @@
   }
   window.addEventListener('online', () => {
     if (SYNC && state.ses && +(localStorage.getItem('bbct_syncLocal_' + sessionKey(state.ses)) || 0) > 0) pushNow();
+    if (SYNC && +(localStorage.getItem('bbct_hshnLocal') || 0) > 0) hsPush();
   });
+
+  /* Danh sách học sinh hòa nhập lưu lên mạng (dùng chung mọi buổi, mọi máy).
+     Danh sách có thể dài nên cắt thành nhiều phần: khóa "hshn#0", "hshn#1"… và khóa "hshn" ghi tên file, số phần. */
+  const HS_KEY = '__hshn__',
+    HS_PART = 20000;
+  const hsSyncRetry = { t: null, busy: false, again: false };
+  function hsNote(text, kind) {
+    const el = $('hsSync');
+    if (el) {
+      el.textContent = text ? ' · ' + text : '';
+      el.className = kind === 'err' ? 'hs-sync-err' : kind === 'ok' ? 'hs-sync-ok' : '';
+    }
+  }
+  function hsMarkLocal() {
+    if (!SYNC) return;
+    try {
+      localStorage.setItem('bbct_hshnLocal', String(Date.now()));
+    } catch (e) {}
+    hsNote('đang lưu lên mạng…', 'wait');
+    hsPush();
+  }
+  async function hsPush() {
+    if (!SYNC) return;
+    if (hsSyncRetry.busy) {
+      hsSyncRetry.again = true;
+      return;
+    }
+    hsSyncRetry.busy = true;
+    clearTimeout(hsSyncRetry.t);
+    try {
+      const rec = store.get('hshn', null);
+      const by = [$('hdInp')?.value, $('tkInp')?.value].filter(Boolean).join(' / ');
+      let meta;
+      if (rec && Array.isArray(rec.list) && rec.list.length) {
+        const json = JSON.stringify(rec.list);
+        const parts = [];
+        for (let i = 0; i < json.length; i += HS_PART) parts.push(json.slice(i, i + HS_PART));
+        for (let i = 0; i < parts.length; i++) await syncCall(null, { action: 'set', key: HS_KEY + '#' + i, by, data: parts[i] });
+        meta = { name: rec.name || '', at: rec.at || '', n: parts.length };
+      } else meta = { deleted: true };
+      const j = await syncCall(null, { action: 'set', key: HS_KEY, by, data: meta });
+      store.set('hshnSyncAt', j.at);
+      try {
+        localStorage.setItem('bbct_hshnLocal', '0');
+      } catch (e) {}
+      hsNote(meta.deleted ? '' : `đã lưu lên mạng lúc ${hhmm(j.at)}`, 'ok');
+      if (!meta.deleted) toast('Đã lưu danh sách học sinh hòa nhập lên mạng.');
+    } catch (e) {
+      hsNote('chưa lưu lên mạng được, trang sẽ tự thử lại', 'err');
+      hsSyncRetry.t = setTimeout(hsPush, 30000);
+    } finally {
+      hsSyncRetry.busy = false;
+      if (hsSyncRetry.again) {
+        hsSyncRetry.again = false;
+        hsPush();
+      }
+    }
+  }
+  async function hsPull() {
+    if (!SYNC) return;
+    const pending = +(localStorage.getItem('bbct_hshnLocal') || 0) > 0;
+    const local = store.get('hshn', null);
+    let j;
+    try {
+      j = await syncCall({ action: 'get', key: HS_KEY });
+    } catch (e) {
+      if (state.hshn) hsNote('chưa kết nối được nơi lưu trên mạng, đang dùng bản trên máy này', 'err');
+      return;
+    }
+    const syncedAt = +store.get('hshnSyncAt', 0) || 0;
+    if (j.found && j.at > syncedAt && !pending) {
+      const m = j.data || {};
+      if (m.deleted) {
+        store.del('hshn');
+      } else {
+        let json = '';
+        try {
+          for (let i = 0; i < (m.n || 0); i++) {
+            const p = await syncCall({ action: 'get', key: HS_KEY + '#' + i });
+            if (!p.found || typeof p.data !== 'string') throw new Error('thieu');
+            json += p.data;
+          }
+          const list = JSON.parse(json);
+          if (!Array.isArray(list)) throw new Error('sai');
+          store.set('hshn', { name: m.name || 'Danh sách học sinh hòa nhập', at: m.at || '', list });
+        } catch (e) {
+          if (state.hshn) hsNote('chưa lấy được bản trên mạng, đang dùng bản trên máy này', 'err');
+          return;
+        }
+      }
+      store.set('hshnSyncAt', j.at);
+      restoreHs();
+      if (state.hshn) hsNote(`đã lấy từ mạng${j.by ? ' (' + j.by + ')' : ''}`, 'ok');
+      if (state.list) renderOut();
+      if (state.ses) renderRoomPlan();
+      if (!m.deleted && state.hshn) toast('Đã lấy danh sách học sinh hòa nhập lưu trên mạng.');
+    } else if (pending || (!j.found && local && Array.isArray(local.list) && local.list.length)) {
+      hsPush();
+    } else if (state.hshn && j.found) {
+      hsNote('đã lưu trên mạng', 'ok');
+    }
+  }
 
   // Lưu toàn bộ dữ liệu ra file / mở lại từ file (dự phòng, không cần mạng)
   $('backupSave').addEventListener('click', () => {
@@ -2850,6 +2960,7 @@
     $('libErr').hidden = false;
   } else {
     restoreHs();
+    hsPull();
     loadBuiltin(true);
   }
 })();
