@@ -404,6 +404,13 @@
     const official = officialFor(state.ses);
     state.subjects = Array.isArray(saved) && saved.length ? saved
       : official ? copySchedule(official) : [{ name: '', time: '' }, { name: '', time: '' }];
+    // Môn đã lưu từ bản cũ (chưa có bốc thăm, ví dụ Hóa học khối 10, 11): gắn lại ca bốc thăm theo lịch chính thức
+    if (official) {
+      for (const o of official.filter(x => x.ca)) {
+        const old = state.subjects.find(x => !x.ca && monKey(x.name) === monKey(o.name));
+        if (old) Object.assign(old, { ca: o.ca, label: o.label });
+      }
+    }
     // Số phòng: buổi đã chỉnh tay thì giữ, chưa thì lấy theo danh sách số lượng học sinh của khối
     const roomsSaved = store.get(roomsKeyOf(state.ses), null);
     if (roomsSaved != null) $('rooms').value = clampInt(roomsSaved, 1, 80, 31);
@@ -566,11 +573,11 @@
   const officialSchedule = {
     '19/12/2026-Sáng-11': [
       { name: 'Toán', time: '07:15 – 08:45', present: '07:00', issue: '07:10' },
-      { name: 'Hóa học', time: '09:15 – 10:00', present: '09:00', issue: '09:10' },
+      { ca: 'hoa', label: 'Hóa học', name: 'Hóa học', time: '09:15 – 10:00', present: '09:00', issue: '09:10' },
     ],
     '19/12/2026-Chiều-10': [
       { name: 'Toán', time: '13:15 – 14:45', present: '13:00', issue: '13:10' },
-      { name: 'Hóa học', time: '15:15 – 16:00', present: '15:00', issue: '15:10' },
+      { ca: 'hoa', label: 'Hóa học', name: 'Hóa học', time: '15:15 – 16:00', present: '15:00', issue: '15:10' },
     ],
     '21/12/2026-Sáng-12': [
       { name: 'Ngữ văn', time: '07:30 – 09:00', present: '07:00', issue: '07:25' },
@@ -756,7 +763,7 @@
   const copySchedule = schedule => schedule.map(subject => ({ ...subject }));
   const caSubjects = () => state.subjects.filter(s => s.ca);
   const caKeyOf = ses => 'bocTham_' + sessionKey(ses);
-  const slotName = subject => subject.label ? subject.label + ' · ' + subject.name : subject.name;
+  const slotName = subject => (subject.label && subject.label !== subject.name ? subject.label + ' · ' + subject.name : subject.name);
   const canInvigilate = t => /^P\.\d+$/.test(t.task) || t.task === 'Văn phòng';
   const inactiveRoom = 'khong-thi';
   const caCell = (subject, room) => state.caPlan[subject.ca]?.[room] || {};
@@ -2269,8 +2276,13 @@
     ctx = { ...ctx, hnRooms: hnRoomsOf(subject), seatMode: seatModeFor(subject) };
     if (subject.ca) {
       const status = inspectCa(subject, ctx.list);
+      // Ca chỉ dùng một phần các phòng (ví dụ Hóa học khối 11: P.15–P.25): tiêu đề Bảng 1 ghi đúng khoảng phòng
+      const active = Object.keys(status.sizes || {}).map(Number).filter(p => caCell(subject, p).teacher !== inactiveRoom);
+      const plan = roomPlan(state.ses, subject);
+      const span = plan ? plan.rooms : active;
       return {
         ...ctx,
+        ...(span.length ? { roomFrom: Math.min(...span), rooms: Math.max(...span) } : {}),
         siSo: status.sizes,
         list: ctx.list.map(t => {
           if (!canInvigilate(t)) return t;

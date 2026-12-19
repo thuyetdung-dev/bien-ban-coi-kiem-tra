@@ -63,6 +63,9 @@ window.SO_PHONG_THI = {
   },
 
   ca: {
+    // Hóa học khối 11, 10: bốc thăm giám thị cho các phòng tổ hợp TN
+    '19/12/2026-Sáng-11': { hoa: { mon: ['Hóa học'] } },
+    '19/12/2026-Chiều-10': { hoa: { mon: ['Hóa học'] } },
     '21/12/2026-Sáng-12': {
       1: {
         mon: ['Vật lý', 'Địa lý'],
