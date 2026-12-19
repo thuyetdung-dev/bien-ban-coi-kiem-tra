@@ -2288,6 +2288,7 @@
     return {
       ...out,
       rooms: Math.max(...plan.rooms),
+      roomFrom: Math.min(...plan.rooms),
       siSo: Object.fromEntries(plan.rooms.map(p => [p, String(plan.sizes[p])])),
       list: out.list.map(t => (/^P\.\d+$/.test(t.task) && !inPlan.has(+t.task.slice(2)) ? { ...t, task: 'Văn phòng' } : t)),
     };
@@ -2392,7 +2393,7 @@
       <span><b>Môn kiểm tra:</b> <span class="mon">${esc(slotName(s).trim().toUpperCase())}</span> ${s.time ? '(' + esc(s.time.trim()) + ')' : ''}</span></div>`;
   }
   function tvTable(ctx) {
-    const GN = ['I. ĐIỀU HÀNH – TRỰC ĐỀ', `II. COI KIỂM TRA TẠI PHÒNG (P.1 – P.${ctx.rooms})`, 'III. GIÁM SÁT HÀNH LANG – VĂN PHÒNG – KHÁC'];
+    const GN = ['I. ĐIỀU HÀNH – TRỰC ĐỀ', `II. COI KIỂM TRA TẠI PHÒNG (P.${ctx.roomFrom || 1} – P.${ctx.rooms})`, 'III. GIÁM SÁT HÀNH LANG – VĂN PHÒNG – KHÁC'];
     const HN = ctx.hnRooms || {};
     const items = [];
     let last = -1;

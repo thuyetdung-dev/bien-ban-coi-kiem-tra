@@ -567,7 +567,7 @@ var BB = (function () {
       HN_RED = 'C4122F';
     const GN = [
       'I. ĐIỀU HÀNH – TRỰC ĐỀ',
-      `II. COI KIỂM TRA TẠI PHÒNG (P.1 – P.${ctx.rooms})`,
+      `II. COI KIỂM TRA TẠI PHÒNG (P.${ctx.roomFrom || 1} – P.${ctx.rooms})`,
       'III. GIÁM SÁT HÀNH LANG – VĂN PHÒNG – KHÁC',
     ];
     const items = [];
